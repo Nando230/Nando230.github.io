@@ -107,6 +107,8 @@
   .seg button small{display:block;font-family:"Barlow",sans-serif;font-size:12px;font-weight:600;color:var(--muted)}
   .seg button.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .seg button.on small{color:#ffe3cf}
+  .seg.stories{grid-template-columns:1fr 1fr}
+  .seg.stories button{font-size:24px;min-height:62px}
 
   /* toggle rows */
   .toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
@@ -234,15 +236,15 @@
 
   <section class="formula" aria-label="Pricing formula">
     <div>
-      <div class="big">Gutter feet + drops × 10</div>
-      <div class="sub">6&Prime; seamless &middot; lanai screen ~$8/sq ft &middot; quote regular first, then close</div>
+      <div class="big">Gutter feet + corners + drops × 11</div>
+      <div class="sub">6&Prime; seamless &middot; +1 ft per corner &middot; each downspout 11 ft, two-story counts double (22 ft) &middot; lanai screen ~$8/sq ft &middot; quote regular first, then close</div>
     </div>
     <div class="rate"><b>$7</b><span>per combined ft</span></div>
   </section>
 
   <section class="card" aria-label="Measurements">
     <h2>Measure the house</h2>
-    <p class="hint">Add up every roofline run. Count the downspout drops.</p>
+    <p class="hint">Add up every roofline run. Count the downspout drops &mdash; each one is 11 ft.</p>
 
     <div class="field">
       <label for="gutter">Gutter feet</label>
@@ -256,8 +258,27 @@
     </div>
 
     <div class="field">
+      <label for="corners">Corners</label>
+      <p class="note" id="cornerNote">Add 1 extra foot for each corner: 200 ft + 4 corners = 204 ft gutter</p>
+      <div class="stepper">
+        <button type="button" id="cMinus" aria-label="One fewer corner">&minus;</button>
+        <div class="val"><input id="corners" type="number" inputmode="numeric" min="0" max="20" step="1" value="4" aria-label="Corners" /><span class="unit">corners</span></div>
+        <button type="button" id="cPlus" aria-label="One more corner">+</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <span class="lab" id="storyLab">House stories</span>
+      <p class="note">Each downspout is 11 ft. A two-story house is higher, so each drop needs two connections &mdash; it counts as two downspouts, 22 ft per drop.</p>
+      <div class="seg stories" id="storySeg" role="group" aria-labelledby="storyLab">
+        <button type="button" data-v="1" aria-pressed="true">One-story<small>11 ft per drop</small></button>
+        <button type="button" data-v="2" aria-pressed="false">Two-story<small>22 ft per drop &middot; 2 connections</small></button>
+      </div>
+    </div>
+
+    <div class="field">
       <label for="drops">Downspout drops</label>
-      <p class="note" id="dropNote">5 drops &times; 10 ft = 50 ft of downspout</p>
+      <p class="note" id="dropNote">5 drops &times; 11 ft = 55 ft of downspout</p>
       <div class="stepper">
         <button type="button" id="dMinus" aria-label="One fewer drop">&minus;</button>
         <div class="val"><input id="drops" type="number" inputmode="numeric" min="0" max="20" step="1" value="5" aria-label="Downspout drops" /><span class="unit">drops</span></div>
@@ -374,24 +395,25 @@
 
   <section class="card" aria-label="Quick reference table">
     <h2>Quick table</h2>
-    <p class="hint">Regular totals at $7/combined ft, before discount. Tap any price to load it.</p>
-    <div class="tblwrap"><table id="tbl" aria-label="Regular total by gutter feet and drops"></table></div>
-    <p class="tblnote">Each extra drop = <b>+$70</b>. Each extra 10 gutter ft = <b>+$70</b>. That&rsquo;s the whole mental math at the door.</p>
+    <p class="hint">Regular totals at $7/combined ft, one-story (11 ft per drop, 4 corners), before discount. Tap any price to load it.</p>
+    <div class="tblwrap"><table id="tbl" aria-label="One-story regular total by gutter feet and drops"></table></div>
+    <p class="tblnote">Each extra drop = about <b>+$77</b> one-story, <b>+$154</b> two-story. Each extra 10 gutter ft = <b>+$70</b>. That&rsquo;s the whole mental math at the door.</p>
   </section>
 
   <section class="card" aria-label="Measuring reminders">
     <h2>At the house</h2>
     <ul class="rules">
-      <li>Sketch the roofline like the owner, write each run&rsquo;s feet on it, circle where drops go.</li>
+      <li>Sketch the roofline like the owner, write each run&rsquo;s feet on it, circle where drops go. Add <b>1 extra foot for each corner</b> when you total the gutter feet.</li>
       <li>A drop roughly every <b>30&ndash;40 ft</b> of gutter, at corners and low spots &mdash; away from walkways, AC, and pool equipment.</li>
+      <li>Each downspout is <b>11 ft</b>. Two-story: each drop needs <b>two connections</b> because it&rsquo;s higher, so it counts as two downspouts &mdash; <b>22 ft per drop</b>.</li>
       <li>Write <b>both</b> the drop count and downspout feet on your sheet so nobody has to guess.</li>
       <li>Note color, 6&Prime; vs 7&Prime;, stories, steep/tile/metal roof, old gutter removal, fascia damage.</li>
       <li>Lanai: measure <b>length &times; width</b>, note doors and screen condition. Tela is its own line &mdash; ~<b>$8/sq ft</b>, higher per sq ft under 100 sq ft.</li>
-      <li>7&Prime;, two-story, and steep/tile pricing aren&rsquo;t confirmed yet &mdash; flag those to the owner before a final total.</li>
+      <li>7&Prime; and steep/tile pricing aren&rsquo;t confirmed yet &mdash; flag those to the owner before a final total.</li>
     </ul>
   </section>
 
-  <button type="button" class="reset" id="resetBtn">Reset &mdash; 200 ft, 5 drops, 5% close, no screen</button>
+  <button type="button" class="reset" id="resetBtn">Reset &mdash; 200 ft, 4 corners, 5 drops, one-story, 5% close, no screen</button>
   <p class="install">Keep it one tap away: open your browser menu and choose <b>Add to Home Screen</b>.</p>
 </main>
 
@@ -405,8 +427,8 @@
 <script>
 (function(){
   "use strict";
-  var RATE = 7, DROP_FT = 10, MAX_DISC = 7;
-  var DEFAULTS = { gutter:200, drops:5, disc:5, diff:false, small:false,
+  var RATE = 7, DROP_FT = 11, MAX_DISC = 7;
+  var DEFAULTS = { gutter:200, corners:4, drops:5, stories:1, disc:5, diff:false, small:false,
                    screenOn:false, lanaiL:12, lanaiW:16, screenRate:8,
                    override:false, overrideAmt:0 };
   var state = Object.assign({}, DEFAULTS, { hideCut:false });
@@ -417,7 +439,10 @@
   var clamp = function(n,lo,hi){ return Math.min(hi, Math.max(lo, n)); };
 
   function calc(){
-    var totalFt = state.gutter + state.drops*DROP_FT;
+    var effGutter = state.gutter + state.corners; /* +1 ft per corner */
+    var dropFtEach = DROP_FT * state.stories; /* two-story: 2 connections = 22 ft per drop */
+    var downFt = state.drops * dropFtEach;
+    var totalFt = effGutter + downFt;
     var base = totalFt * RATE;
     var regular = round10(state.diff ? base*1.10 : base);
     var close = round10(regular * (1 - state.disc/100));
@@ -425,7 +450,8 @@
     var screenCalc = round10(sqft * state.screenRate);
     var tela = state.screenOn ? (state.override ? state.overrideAmt : screenCalc) : 0;
     var grand = close + tela;
-    return { totalFt:totalFt, base:round10(base), regular:regular, close:close,
+    return { totalFt:totalFt, effGutter:effGutter, downFt:downFt, dropFtEach:dropFtEach,
+             base:round10(base), regular:regular, close:close,
              sqft:sqft, screenCalc:screenCalc, tela:tela,
              grand:grand, deposit:grand*0.10, cut:grand*0.10,
              perFt: totalFt ? close/totalFt : 0 };
@@ -489,8 +515,8 @@
     for(var g=120;g<=360;g+=20){
       html+="<tr><th>"+g+" ft</th>";
       for(var dd=3;dd<=8;dd++){
-        var amt=round10((g+dd*DROP_FT)*RATE);
-        html+='<td><button type="button" data-g="'+g+'" data-d="'+dd+'" aria-label="'+g+' gutter feet, '+dd+' drops, regular total '+money(amt)+'">'+money(amt)+"</button></td>";
+        var amt=round10((g+4+dd*DROP_FT)*RATE); /* one-story, 4 corners */
+        html+='<td><button type="button" data-g="'+g+'" data-d="'+dd+'" aria-label="'+g+' gutter feet, 4 corners, '+dd+' drops, one-story regular total '+money(amt)+'">'+money(amt)+"</button></td>";
       }
       html+="</tr>";
     }
@@ -499,7 +525,8 @@
     tblCells=tbl.querySelectorAll("td button");
     tblCells.forEach(function(b){
       b.addEventListener("click",function(){
-        state.gutter=+b.dataset.g; state.drops=+b.dataset.d; render();
+        state.gutter=+b.dataset.g; state.drops=+b.dataset.d;
+        state.corners=4; state.stories=1; render();
         window.scrollTo({top:0,behavior:"smooth"});
       });
     });
@@ -517,7 +544,12 @@
     $(inputId).addEventListener("blur",function(){ render(); });
   }
   bindStepper("gutter","gMinus","gPlus","gutter",10,0,999);
+  bindStepper("corners","cMinus","cPlus","corners",1,0,20);
   bindStepper("drops","dMinus","dPlus","drops",1,0,20);
+
+  document.querySelectorAll("#storySeg button").forEach(function(b){
+    b.addEventListener("click",function(){ state.stories=+b.dataset.v; render(); });
+  });
 
   /* lanai inputs: touching size/rate adds the screen and clears any override */
   function bindLanai(inputId, minusId, plusId, key, step, lo, hi){
@@ -606,6 +638,7 @@
   function render(keepFocus){
     var c=calc();
     if(!keepFocus || document.activeElement!==$("gutter")) $("gutter").value=state.gutter;
+    if(!keepFocus || document.activeElement!==$("corners")) $("corners").value=state.corners;
     if(!keepFocus || document.activeElement!==$("drops")) $("drops").value=state.drops;
     if(!keepFocus || document.activeElement!==$("lanaiL")) $("lanaiL").value=state.lanaiL;
     if(!keepFocus || document.activeElement!==$("lanaiW")) $("lanaiW").value=state.lanaiW;
@@ -634,7 +667,16 @@
       b.setAttribute("aria-pressed", String(on));
     });
 
-    $("dropNote").textContent = state.drops+" drops × 10 ft = "+(state.drops*DROP_FT)+" ft of downspout";
+    $("cornerNote").textContent = "Add 1 extra foot for each corner: "+state.gutter+" ft + "+
+      state.corners+(state.corners===1?" corner":" corners")+" = "+c.effGutter+" ft gutter";
+    $("dropNote").textContent = state.stories===2
+      ? state.drops+" drops × 2 connections × 11 ft = "+c.downFt+" ft of downspout"
+      : state.drops+" drops × 11 ft = "+c.downFt+" ft of downspout";
+    document.querySelectorAll("#storySeg button").forEach(function(b){
+      var on=+b.dataset.v===state.stories;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",String(on));
+    });
     document.querySelectorAll("#gChips button").forEach(function(b){
       b.classList.toggle("on", +b.dataset.v===state.gutter);
     });
@@ -649,7 +691,11 @@
       b.setAttribute("aria-pressed",String(on));
     });
 
-    $("eq").innerHTML = "<b>"+state.gutter+" ft</b> gutter + <b>"+state.drops+" drops × 10</b> = <b>"+
+    $("eq").innerHTML = (state.corners>0
+        ? "<b>"+state.gutter+" ft</b> + <b>"+state.corners+(state.corners===1?" corner":" corners")+
+          "</b> = <b>"+c.effGutter+" ft</b> gutter + "
+        : "<b>"+state.gutter+" ft</b> gutter + ") +
+      "<b>"+state.drops+" drops × "+(state.stories===2 ? "2 × 11 ft" : "11 ft")+"</b> = <b>"+
       c.totalFt+" combined ft</b> × $7" + (state.diff ? " + 10% difficulty" : "") +
       (c.tela>0 ? "<br>" + (state.override
         ? "lanai screen (tela) <b>"+money(c.tela)+"</b> — owner's number"
