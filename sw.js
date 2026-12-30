@@ -1,5 +1,10 @@
-/* Delux Gutters offline cache. Bump CACHE when shipping a new version. */
-var CACHE = "delux-gutters-v5";
+/* Delux Gutters offline cache.
+   Bump CACHE on every release so old caches are deleted on activate.
+   App shell (HTML/JS/CSS/manifest) is network-first with a 3s timeout,
+   then cache fallback, so an online open gets the newest version.
+   Fonts, images, and vendor libraries stay cache-first. */
+var CACHE = "delux-gutters-v6";
+var SHELL_TIMEOUT_MS = 3000;
 var ASSETS = [
   "./",
   "./index.html",
@@ -57,22 +62,73 @@ self.addEventListener("activate", function (event) {
   );
 });
 
+function isMapRequest(url) {
+  return url.indexOf("tile.openstreetmap.org") >= 0 || url.indexOf("nominatim.openstreetmap.org") >= 0;
+}
+
+function isShellRequest(request) {
+  if (request.mode === "navigate") return true;
+  var path = new URL(request.url).pathname;
+  return /\.(?:html|js|css|json)$/.test(path) || /\/$/.test(path);
+}
+
+function putCache(request, response) {
+  if (!response || !response.ok) return;
+  var copy = response.clone();
+  caches.open(CACHE).then(function (cache) { cache.put(request, copy); });
+}
+
+function cacheFallback(request) {
+  return caches.match(request).then(function (cached) {
+    return cached || caches.match("./index.html");
+  });
+}
+
+function networkFirst(request) {
+  return new Promise(function (resolve) {
+    var settled = false;
+    var timer = setTimeout(function () {
+      caches.match(request).then(function (cached) {
+        if (!settled && cached) {
+          settled = true;
+          resolve(cached);
+        }
+      });
+    }, SHELL_TIMEOUT_MS);
+
+    fetch(request).then(function (response) {
+      putCache(request, response);
+      if (!settled) {
+        settled = true;
+        clearTimeout(timer);
+        resolve(response);
+      }
+    }).catch(function () {
+      if (settled) return;
+      clearTimeout(timer);
+      cacheFallback(request).then(function (cached) {
+        settled = true;
+        resolve(cached);
+      });
+    });
+  });
+}
+
+function cacheFirst(request) {
+  return caches.match(request).then(function (cached) {
+    if (cached) return cached;
+    return fetch(request).then(function (response) {
+      putCache(request, response);
+      return response;
+    }).catch(function () {
+      return cacheFallback(request);
+    });
+  });
+}
+
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
-  var url = event.request.url;
-  if (url.indexOf("tile.openstreetmap.org") >= 0 || url.indexOf("nominatim.openstreetmap.org") >= 0) return;
-  event.respondWith(
-    caches.match(event.request).then(function (cached) {
-      var fetched = fetch(event.request).then(function (res) {
-        if (res && res.ok && event.request.url.indexOf(self.location.origin) === 0) {
-          var copy = res.clone();
-          caches.open(CACHE).then(function (cache) { cache.put(event.request, copy); });
-        }
-        return res;
-      }).catch(function () {
-        return cached || caches.match("./index.html");
-      });
-      return cached || fetched;
-    })
-  );
+  if (isMapRequest(event.request.url)) return;
+  if (event.request.url.indexOf(self.location.origin) !== 0) return;
+  event.respondWith(isShellRequest(event.request) ? networkFirst(event.request) : cacheFirst(event.request));
 });

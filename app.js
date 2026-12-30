@@ -2,8 +2,50 @@ if (window.navigator.standalone || window.matchMedia("(display-mode: standalone)
   document.documentElement.classList.add("standalone");
 }
 if ("serviceWorker" in navigator) {
+  var hadController = !!navigator.serviceWorker.controller;
+  var refreshingForUpdate = false;
+  function checkForAppUpdate() {
+    navigator.serviceWorker.getRegistration().then(function (reg) {
+      if (reg) reg.update();
+    }).catch(function () {});
+  }
+  function appUpdateBlocked() {
+    var markup = document.getElementById("markupEditor");
+    if (markup && !markup.hidden) return true;
+    if (typeof window.deluxSignatureBusy === "function" && window.deluxSignatureBusy()) return true;
+    return false;
+  }
+  function applyAppUpdate() {
+    if (refreshingForUpdate) return;
+    refreshingForUpdate = true;
+    try { if (window.Delux && window.Delux.saveDraft) window.Delux.saveDraft(); } catch (e) {}
+    window.location.reload();
+  }
+  function showUpdateBar() {
+    var bar = document.getElementById("updateBar");
+    if (bar) bar.hidden = false;
+  }
   window.addEventListener("load", function () {
-    navigator.serviceWorker.register("sw.js").catch(function () {});
+    navigator.serviceWorker.register("sw.js").then(function (reg) {
+      reg.update();
+    }).catch(function () {});
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") checkForAppUpdate();
+  });
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (!hadController) {
+      hadController = true;
+      return;
+    }
+    try { if (window.Delux && window.Delux.saveDraft) window.Delux.saveDraft(); } catch (e) {}
+    if (appUpdateBlocked()) showUpdateBar();
+    else applyAppUpdate();
+  });
+  document.addEventListener("click", function (ev) {
+    var btn = ev.target && ev.target.id === "updateRefreshBtn" ? ev.target : null;
+    if (!btn) return;
+    applyAppUpdate();
   });
 }
 
