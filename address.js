@@ -169,7 +169,12 @@
       input.value = row.full;
     }
     picks[input.id || input.dataset.leadAddr] = row;
+    if (input.id === "jobAddr" || input.id === "custAddr") {
+      picks.custAddr = row;
+      picks.jobAddr = row;
+    }
     input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (input.id === "jobAddr") $("custAddr").dispatchEvent(new Event("input", { bubbles: true }));
     if (cityEl) cityEl.dispatchEvent(new Event("input", { bubbles: true }));
     input.dispatchEvent(new Event("change", { bubbles: true }));
     if (cityEl) cityEl.dispatchEvent(new Event("change", { bubbles: true }));
@@ -215,7 +220,8 @@
     input.setAttribute("autocomplete", "off");
     input.addEventListener("input", function () {
       var key = input.id || input.dataset.leadAddr || "addr";
-      if (!applying) picks[key] = null;
+      if (applying) return;
+      picks[key] = null;
       clearTimeout(timers[key]);
       timers[key] = setTimeout(function () { search(input); }, 300);
     });
@@ -232,11 +238,12 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       var lat = pos.coords.latitude;
       var lng = pos.coords.longitude;
-      fetch("https://photon.komoot.io/reverse?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng) + "&limit=1&lang=en")
+      fetch("https://photon.komoot.io/reverse?lat=" + encodeURIComponent(lat) + "&lon=" + encodeURIComponent(lng) + "&limit=6&lang=en")
         .then(function (res) { return res.ok ? res.json() : { features: [] }; })
         .then(function (body) {
-          var feature = body.features && body.features[0];
-          if (!feature || !usable(feature)) return;
+          var features = (body.features || []).filter(usable);
+          var feature = features.filter(function (row) { return row.properties && row.properties.housenumber; })[0] || features[0];
+          if (!feature) return;
           applyPick(input, formatPick(feature.properties || {}, feature.geometry.coordinates, ""));
         }).catch(function () {});
     }, function () {}, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 });

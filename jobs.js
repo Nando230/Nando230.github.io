@@ -211,11 +211,32 @@
     if (!entry) return;
     if ($("jobAddr") && $("jobAddr").value.trim()) {
       var cust = D.getCust();
-      cust.addr = $("jobAddr").value.trim();
-      if ($("custAddr")) $("custAddr").value = cust.addr;
+      var typed = $("jobAddr").value.trim();
+      cust.addr = typed;
+      if ($("custAddr")) $("custAddr").value = typed;
+      if ($("custCity")) cust.city = $("custCity").value.trim();
       var jobPick = window.DeluxAddress && window.DeluxAddress.pick("jobAddr");
-      cust.lat = jobPick ? jobPick.lat : cust.lat;
-      cust.lng = jobPick ? jobPick.lng : cust.lng;
+      var prevAddr = entry.cust && entry.cust.addr;
+      if (jobPick && (typed === jobPick.street || typed === jobPick.full)) {
+        cust.lat = jobPick.lat;
+        cust.lng = jobPick.lng;
+      } else if (typed !== prevAddr) {
+        cust.lat = null;
+        cust.lng = null;
+      }
+      var saved = D.loadSaved();
+      for (var i = 0; i < saved.length; i++) {
+        if (saved[i].id !== entry.id) continue;
+        saved[i].cust = saved[i].cust || {};
+        saved[i].cust.addr = cust.addr;
+        saved[i].cust.city = cust.city || "";
+        saved[i].lat = cust.lat == null ? null : cust.lat;
+        saved[i].lng = cust.lng == null ? null : cust.lng;
+        saved[i].updatedAt = Date.now();
+        entry = saved[i];
+        break;
+      }
+      D.persistSaved(saved);
     }
     entry = saveScheduleToEstimate(entry, schedule);
     if (!entry) {
