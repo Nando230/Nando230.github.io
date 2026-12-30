@@ -429,7 +429,6 @@
     var jobs = activeJobs().filter(function (j) { return j.schedule.date === today || j.schedule.date === tomorrow; });
     var badge = String(activeJobs().length);
     if ($("jobsBadge")) $("jobsBadge").textContent = badge;
-    if ($("jobsNavBadge")) $("jobsNavBadge").textContent = badge;
     if (!$("jobStrip")) return;
     if (!jobs.length) { $("jobStrip").hidden = true; return; }
     $("jobStrip").hidden = false;
@@ -475,13 +474,14 @@
       '<div class="saved-actions">' +
         (tel ? '<a class="act-call" href="' + tel + '">Call</a><a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>' : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
         (mapsApple ? '<a class="act-load" href="' + mapsApple + '">Directions</a>' : "") +
-        (mapsGoogle ? '<a class="act-copy" href="' + mapsGoogle + '">Google Maps</a>' : "") +
+        '<button type="button" class="act-copy" data-job-act="open" data-id="' + esc(job.id) + '">Open</button>' +
+        '<button type="button" class="overflow-btn" data-job-more="' + esc(job.id) + '" aria-expanded="false">More</button>' +
       "</div>" +
-      '<div class="saved-status-row">' +
-        '<button type="button" data-job-act="open" data-id="' + esc(job.id) + '">Open estimate</button>' +
+      '<div class="overflow-menu" id="jobMore-' + esc(job.id) + '" hidden>' +
+        (mapsGoogle ? '<a href="' + mapsGoogle + '">Google Maps</a>' : "") +
         '<button type="button" data-job-act="reschedule" data-id="' + esc(job.id) + '">Reschedule</button>' +
         '<button type="button" data-job-act="complete" data-id="' + esc(job.id) + '">Completed</button>' +
-        (remind ? '<a class="job-remind" href="' + remind + '">Reminder text</a>' : '<span class="job-remind act-off">Reminder text</span>') +
+        (remind ? '<a class="job-remind" href="' + remind + '">Reminder text</a>' : "") +
       "</div></article>";
   }
 
@@ -614,7 +614,6 @@
     }
   });
   $("jobsBtn").addEventListener("click", openJobs);
-  $("jobsNavBtn").addEventListener("click", openJobs);
   $("jobStrip").addEventListener("click", openJobs);
   $("jobPrevMonth").addEventListener("click", function () {
     monthCursor.setMonth(monthCursor.getMonth() - 1);
@@ -644,6 +643,15 @@
     renderUpcoming();
   });
   $("jobUpcoming").addEventListener("click", function (ev) {
+    var moreJob = ev.target.closest ? ev.target.closest("[data-job-more]") : null;
+    if (moreJob) {
+      var jobMenu = document.getElementById("jobMore-" + moreJob.dataset.jobMore);
+      if (jobMenu) {
+        jobMenu.hidden = !jobMenu.hidden;
+        moreJob.setAttribute("aria-expanded", String(!jobMenu.hidden));
+      }
+      return;
+    }
     if (ev.target.closest && ev.target.closest("a")) return;
     var btn = ev.target.closest ? ev.target.closest("[data-job-act]") : null;
     if (!btn) return;

@@ -1235,7 +1235,7 @@
   function updateButtons() {
     $("markupUndoBtn").disabled = !undoStack.length && !pending;
     $("markupRedoBtn").disabled = !redoStack.length;
-    $("markupDelBtn").disabled = selected < 0;
+    if ($("markupDelBtn")) $("markupDelBtn").disabled = selected < 0;
     if ($("markupDeleteBtn")) $("markupDeleteBtn").disabled = selected < 0;
     placeTrash();
     $("markupFlipBtn").disabled = selected < 0;
@@ -1732,7 +1732,7 @@
     undoStack.push(snapshot());
     restoreSnap(redoStack.pop());
   });
-  $("markupDelBtn").addEventListener("click", deleteSelected);
+  if ($("markupDelBtn")) $("markupDelBtn").addEventListener("click", deleteSelected);
   if ($("markupDeleteBtn")) $("markupDeleteBtn").addEventListener("click", deleteSelected);
   if ($("markupTrash")) {
     $("markupTrash").addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
@@ -2238,9 +2238,6 @@
   if ($("customerToggle")) $("customerToggle").addEventListener("click", function (ev) {
     var btn = ev.target.closest ? ev.target.closest("button[data-cust]") : null;
     if (btn) setCustomerMode(btn.dataset.cust);
-  });
-  if ($("customerSaveBtn")) $("customerSaveBtn").addEventListener("click", function () {
-    persistHouses().then(requestClosePreview);
   });
   if ($("customerEditBtn")) $("customerEditBtn").addEventListener("click", function () {
     var index = custIndex;
