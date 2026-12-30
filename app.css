@@ -44,6 +44,12 @@
   section{scroll-margin-top:calc(16px + env(safe-area-inset-top,0px))}
 
   /* top strip */
+  .formula-chip{
+    display:inline-flex;align-items:center;min-height:32px;padding:0 10px;margin:0 0 8px;
+    border:1px solid var(--line);border-radius:999px;background:transparent;color:var(--muted);
+    font-size:12px;font-weight:700;letter-spacing:.02em;
+  }
+  .formula[hidden]{display:none}
   .formula{
     background:linear-gradient(135deg,var(--navy),var(--navy2));
     color:#fff;border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);
@@ -597,6 +603,12 @@
   .side-row{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
   .side-row button{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
   .side-row button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .house-show{width:100%;min-height:64px;margin-top:4px;border:none;border-radius:16px;background:var(--accent);color:#fff;font-size:20px;font-weight:800}
+  .house-sheet{position:fixed;inset:0;z-index:70;background:rgba(8,16,24,.55);display:flex;align-items:flex-end;justify-content:center;padding:16px}
+  .house-sheet[hidden]{display:none}
+  .house-sheet-card{width:min(420px,100%);background:var(--card);border-radius:18px;padding:12px;display:grid;gap:8px}
+  .house-sheet-card button{min-height:56px;border:none;border-radius:14px;background:var(--navy);color:#fff;font-size:18px;font-weight:800}
+  .house-sheet-card .house-sheet-cancel{background:transparent;color:var(--ink);border:2px solid var(--line)}
   .house-list{display:grid;gap:10px;margin-top:10px}
   .house-card{border:1.5px solid var(--line);border-radius:14px;overflow:hidden;background:var(--card)}
   .house-card img,.house-card canvas{width:100%;display:block;background:#111}
@@ -611,9 +623,10 @@
   .house-ai .ai-make:disabled{opacity:.45}
   .house-note{margin:0;padding:0 10px 8px;color:var(--muted);font-size:13px;font-weight:700}
   .house-note.is-warn{color:#9a3412}
-  .ai-progress{position:fixed;inset:0;z-index:80;background:rgba(8,16,24,.62);display:flex;align-items:center;justify-content:center;padding:18px}
+  .ai-progress{position:fixed;inset:0;z-index:80;background:#0b141d;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0}
   .ai-progress[hidden]{display:none}
-  .ai-progress-card{width:min(360px,100%);background:#fff;color:#12222f;border-radius:16px;padding:18px;display:grid;gap:10px}
+  #aiProgressCanvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .ai-progress-card{position:relative;z-index:1;width:min(420px,100%);margin:0 12px calc(16px + env(safe-area-inset-bottom,0px));background:#fff;color:#12222f;border-radius:16px;padding:18px;display:grid;gap:10px}
   .ai-progress-card button{min-height:48px;border:none;border-radius:12px;background:#1d3042;color:#fff;font-weight:800}
   .house-card button{min-height:48px;border-radius:12px;font-weight:800}
   .house-mark{border:none;background:var(--navy);color:#fff}
@@ -626,9 +639,28 @@
   .markup-top button,.markup-actions button,.markup-tools button{min-height:48px;border-radius:12px;font-weight:800;border:none}
   .markup-top button{background:#fff;color:#0f2233;padding:0 14px}
   .markup-mode{margin:0 0 6px;padding:6px 8px;border-radius:10px;background:#1d3042;color:#fff;font-weight:800;font-size:13px;text-align:center}
-  .markup-tools{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
-  .markup-tools button{background:#1d3042;color:#fff;min-height:46px;font-size:14px;letter-spacing:.04em}
+  .markup-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .markup-tools button{background:#1d3042;color:#fff;min-height:56px;font-size:18px;letter-spacing:.02em}
   .markup-tools button.on{background:var(--accent)}
+  .markup-tools button[hidden]{display:none}
+  .markup-done{width:100%;min-height:58px;margin-top:8px;border:none;border-radius:14px;background:#fff;color:#0f2233;font-size:20px;font-weight:800}
+  .markup-hint-overlay{position:absolute;left:12px;right:12px;bottom:12px;margin:0;padding:10px 12px;border-radius:12px;background:rgba(8,16,24,.78);color:#fff;font-weight:800;text-align:center}
+  .markup-fine{margin-top:8px;max-height:42vh;overflow:auto}
+  .markup-fine[hidden]{display:none}
+  .customer-view{position:fixed;inset:0;z-index:60;background:#000;color:#fff;display:flex;flex-direction:column}
+  .customer-view[hidden]{display:none}
+  .customer-stage{flex:1;min-height:0;position:relative;background:#000;touch-action:none}
+  #customerCanvas{width:100%;height:100%;display:block;touch-action:none}
+  .customer-logo{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:10px;width:42px;height:42px;object-fit:contain;pointer-events:none}
+  .customer-note{position:absolute;left:12px;right:12px;bottom:10px;margin:0;padding:8px 10px;border-radius:10px;background:rgba(8,16,24,.72);font-size:13px;font-weight:700}
+  .customer-bar{padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px));background:#0b141d;display:grid;gap:8px}
+  .customer-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .customer-toggle button,.customer-actions button,.customer-text{min-height:52px;border:none;border-radius:14px;font-weight:800;font-size:16px}
+  .customer-toggle button{background:#1d3042;color:#fff}
+  .customer-toggle button.on{background:var(--accent)}
+  .customer-text{background:#1f8a4c;color:#fff}
+  .customer-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+  .customer-actions button{background:#1d3042;color:#fff;font-size:14px}
   .markup-opts{display:flex;gap:8px;margin:6px 0}
   .markup-opts button{flex:1;min-height:36px;border:none;border-radius:10px;background:#1d3042;color:#fff;font-weight:800}
   .markup-opts button.on{background:#0e7a4f}
@@ -636,7 +668,7 @@
   #markupCanvas{width:100%;height:100%;display:block;touch-action:none}
   #markupLoupe{position:absolute;width:118px;height:118px;border-radius:50%;pointer-events:none;z-index:3;
     box-shadow:0 6px 18px rgba(0,0,0,.45)}
-  .markup-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+  .markup-actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
   .markup-actions button{background:#1d3042;color:#fff;min-height:44px;font-size:13px;padding:0 4px}
   .markup-actions button:disabled{opacity:.4}
   .markup-actions button.on{background:var(--accent)}
