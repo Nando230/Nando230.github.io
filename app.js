@@ -60,7 +60,7 @@ if ("serviceWorker" in navigator) {
   var SEQ_KEY = "delux-gutter-seq-v1";
   var SAVED_TTL = EXPIRE_DAYS * 24 * 60 * 60 * 1000;
 
-  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false, lastLang: "en", zelleTo: "", cardLink: "" };
+  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false, lastLang: "en", zelleTo: "", cardLink: "", aiUrl: "", aiCode: "" };
   var clamp = function (n, lo, hi) { return Math.min(hi, Math.max(lo, n)); };
   var settings = loadSettings();
 
@@ -199,6 +199,8 @@ if ("serviceWorker" in navigator) {
     s.lastLang = s.lastLang === "es" ? "es" : "en";
     s.zelleTo = String(s.zelleTo || "");
     s.cardLink = String(s.cardLink || "");
+    s.aiUrl = String(s.aiUrl || "");
+    s.aiCode = String(s.aiCode || "");
     return s;
   }
   function saveSettings() {
@@ -1715,6 +1717,39 @@ if ("serviceWorker" in navigator) {
     }).join("");
   }
 
+  function fillAiSettings() {
+    if ($("aiUrl")) $("aiUrl").value = settings.aiUrl || "";
+    if ($("aiCode")) $("aiCode").value = settings.aiCode || "";
+  }
+  function saveAiSettings() {
+    settings.aiUrl = String(($("aiUrl") && $("aiUrl").value) || "").trim();
+    settings.aiCode = String(($("aiCode") && $("aiCode").value) || "").trim();
+    saveSettings();
+    if (window.DeluxPreview && window.DeluxPreview.refreshAi) window.DeluxPreview.refreshAi();
+  }
+  fillAiSettings();
+  if ($("aiUrl")) $("aiUrl").addEventListener("change", saveAiSettings);
+  if ($("aiCode")) $("aiCode").addEventListener("change", saveAiSettings);
+  if ($("aiTestBtn")) $("aiTestBtn").addEventListener("click", function () {
+    saveAiSettings();
+    var status = $("aiStatus");
+    var base = String(settings.aiUrl || "").replace(/\/+$/, "");
+    if (!base || !settings.aiCode) {
+      status.textContent = "Enter the API URL and access code first.";
+      return;
+    }
+    status.textContent = "Checking…";
+    fetch(base + "/api/health", { method: "GET" }).then(function (res) {
+      return res.json().then(function (body) {
+        if (res.ok && body && body.ok) status.textContent = "Connected.";
+        else status.textContent = "The AI render service did not answer correctly.";
+      });
+    }).catch(function () {
+      status.textContent = navigator.onLine === false ? "No connection. Try again when the phone is online." : "Could not reach the AI render service.";
+    });
+  });
+  $("settingsBtn").addEventListener("click", fillAiSettings);
+
   /* --- settings / backup --- */
   function setRate7(v) {
     settings.rate7 = clamp(Math.round(v * 2) / 2, 5, 15);
@@ -1792,6 +1827,7 @@ if ("serviceWorker" in navigator) {
           settings.rate6 = 7;
           saveSettings();
           $("rate7").value = settings.rate7;
+          fillAiSettings();
           refreshDefaultDisc();
         }
         if (data.seq) {

@@ -130,5 +130,6 @@ self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
   if (isMapRequest(event.request.url)) return;
   if (event.request.url.indexOf(self.location.origin) !== 0) return;
+  if (event.request.url.indexOf("/api/") >= 0) return;
   event.respondWith(isShellRequest(event.request) ? networkFirst(event.request) : cacheFirst(event.request));
 });
