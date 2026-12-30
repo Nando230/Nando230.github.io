@@ -738,6 +738,11 @@
     b.addEventListener("click", function () { $(b.dataset.close).hidden = true; });
   });
 
+  window.deluxSignatureBusy = function () {
+    var approved = D.getSign() && D.getSign().png;
+    return drawing || (signedInk && !approved);
+  };
+
   fillPaySettings();
   sizePad();
   loadPhotosFor(D.getLoadedId() || "draft").then(purgeOrphanPhotos);
