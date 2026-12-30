@@ -145,7 +145,84 @@
       }
     });
     photo.markup = next;
+    if (photo.aiImage && !photo.previewView) photo.previewView = "ai";
     return photo;
+  }
+
+  function aiSettings() {
+    var s = D.getSettings() || {};
+    return {
+      url: String(s.aiUrl || "").trim().replace(/\/+$/, ""),
+      code: String(s.aiCode || "").trim()
+    };
+  }
+  function aiReady() {
+    var s = aiSettings();
+    return !!(s.url && s.code);
+  }
+  function markupSig(photo) {
+    var cust = D.getCust() || {};
+    var st = D.getState() || {};
+    return JSON.stringify({
+      markup: photo.markup || [],
+      groundY: photo.groundY,
+      color: cust.color || "White",
+      size: st.size === 7 ? 7 : 6
+    });
+  }
+  function aiOutdated(photo) {
+    return !!(photo && photo.aiImage && photo.aiSig && photo.aiSig !== markupSig(photo));
+  }
+  function aiMessage(kind) {
+    var es = D.getLang() === "es";
+    if (kind === "offline") return es ? "Sin conexión. El dibujo se quedó guardado." : "No connection. The drawing is still saved.";
+    if (kind === "401") return es ? "El código de acceso no es correcto." : "That access code was not accepted.";
+    if (kind === "limit") return es ? "Se alcanzó el límite diario de vistas de IA." : "The daily AI preview limit has been reached.";
+    if (kind === "503") return es ? "La vista de IA todavía no está lista." : "AI preview is not set up yet.";
+    if (kind === "timeout") return es ? "La vista de IA tardó demasiado. El dibujo se quedó guardado." : "The AI preview took too long. The drawing is still saved.";
+    if (kind === "cancel") return es ? "Vista de IA cancelada. El dibujo se quedó guardado." : "AI preview canceled. The drawing is still saved.";
+    if (kind === "setup") return es ? "Primero ponga la URL y el código de IA en Ajustes." : "Set the AI render URL and access code in Settings first.";
+    return es ? "No se pudo hacer la vista de IA. El dibujo se quedó guardado." : "Could not make the AI preview. The drawing is still saved.";
+  }
+  function stripDataUrl(url) {
+    var s = String(url || "");
+    var i = s.indexOf(",");
+    return i >= 0 ? s.slice(i + 1) : s;
+  }
+  function canvasJpeg(canvas, quality) {
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+  function fitCanvas(source, maxEdge) {
+    var scale = Math.min(1, maxEdge / Math.max(source.width, source.height));
+    var canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(source.width * scale));
+    canvas.height = Math.max(1, Math.round(source.height * scale));
+    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+    return canvas;
+  }
+  function loadImage(src) {
+    return new Promise(function (resolve, reject) {
+      var image = new Image();
+      image.onload = function () { resolve(image); };
+      image.onerror = function () { reject(new Error("image")); };
+      image.src = src;
+    });
+  }
+  function buildGuidePair(photo) {
+    return renderPhotoCanvas(photo, true).then(function (marked) {
+      return loadImage(photo.dataUrl).then(function (original) {
+        var raw = document.createElement("canvas");
+        raw.width = marked.width;
+        raw.height = marked.height;
+        raw.getContext("2d").drawImage(original, 0, 0, raw.width, raw.height);
+        var photoFit = fitCanvas(raw, 1536);
+        var guideFit = fitCanvas(marked, 1536);
+        return {
+          photo: stripDataUrl(canvasJpeg(photoFit, 0.85)),
+          guide: stripDataUrl(canvasJpeg(guideFit, 0.85))
+        };
+      });
+    });
   }
 
   function persistHouses() { return idbSet(houseKey, houses); }
@@ -704,25 +781,152 @@
     });
   }
 
+  function cardView(photo) {
+    if (photo.aiImage) return photo.previewView || "ai";
+    return showAfter ? "drawn" : "original";
+  }
+
+  function paintCard(photo, canvas) {
+    var view = cardView(photo);
+    if (view === "ai" && photo.aiImage) {
+      return loadImage(photo.aiImage).then(function (image) {
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+      });
+    }
+    return renderPhotoCanvas(photo, view !== "original").then(function (drawn) {
+      canvas.width = drawn.width;
+      canvas.height = drawn.height;
+      canvas.getContext("2d").drawImage(drawn, 0, 0);
+    });
+  }
+
   function renderHouseList() {
     var box = $("houseList");
+    var hint = $("aiHouseHint");
+    if (hint) hint.hidden = aiReady();
     if (!houses.length) { box.innerHTML = ""; return; }
+    var ready = aiReady();
     box.innerHTML = houses.map(function (p, i) {
+      migratePhoto(p);
+      var outdated = aiOutdated(p);
+      var view = cardView(p);
+      var views = p.aiImage
+        ? '<div class="house-views" data-house-views="' + i + '">' +
+          '<button type="button" data-house-view="original"' + (view === "original" ? ' class="on"' : "") + ">Original</button>" +
+          '<button type="button" data-house-view="drawn"' + (view === "drawn" ? ' class="on"' : "") + ">Drawn</button>" +
+          '<button type="button" data-house-view="ai"' + (view === "ai" ? ' class="on"' : "") + ">AI</button></div>"
+        : "";
+      var note = "";
+      if (p.aiError) note = '<p class="house-note is-warn">' + String(p.aiError).replace(/</g, "&lt;") + "</p>";
+      else if (outdated) note = '<p class="house-note is-warn">This AI preview is outdated. Redo AI to match the new drawing.</p>';
+      else if (!ready) note = '<p class="house-note">Set the AI render URL and access code in Settings to use Make it real.</p>';
+      var aiButtons = p.aiImage
+        ? '<button type="button" data-house-redo="' + i + '"' + (ready ? "" : " disabled") + ">Redo AI</button>" +
+          '<button type="button" data-house-ai-del="' + i + '">Remove AI</button>'
+        : '<button type="button" class="ai-make" data-house-ai="' + i + '"' + (ready ? "" : " disabled") + ">Make it real (AI)</button>";
       return '<div class="house-card" data-house="' + i + '">' +
         '<canvas data-house-canvas="' + i + '"></canvas>' +
+        views + note +
         '<div class="house-meta"><input data-house-label="' + i + '" maxlength="40" value="' +
         String(p.label || "").replace(/"/g, "&quot;") + '" /></div>' +
         '<div class="house-btns"><button type="button" class="house-mark" data-house-edit="' + i + '">Mark gutters</button>' +
-        '<button type="button" class="house-del" data-house-del="' + i + '">Remove</button></div></div>';
+        '<button type="button" class="house-del" data-house-del="' + i + '">Remove</button></div>' +
+        '<div class="house-ai">' + aiButtons + "</div></div>";
     }).join("");
     houses.forEach(function (p, i) {
-      renderPhotoCanvas(p, showAfter).then(function (canvas) {
-        var dest = box.querySelector('canvas[data-house-canvas="' + i + '"]');
-        if (!dest) return;
-        dest.width = canvas.width;
-        dest.height = canvas.height;
-        dest.getContext("2d").drawImage(canvas, 0, 0);
+      var dest = box.querySelector('canvas[data-house-canvas="' + i + '"]');
+      if (dest) paintCard(p, dest);
+    });
+  }
+
+  var aiAbort = null;
+  var aiTimer = null;
+
+  function setAiProgress(on) {
+    var box = $("aiProgress");
+    if (box) box.hidden = !on;
+  }
+
+  function finishAi() {
+    if (aiTimer) { clearTimeout(aiTimer); aiTimer = null; }
+    aiAbort = null;
+    setAiProgress(false);
+  }
+
+  function runAiRender(index) {
+    var photo = houses[index];
+    if (!photo) return;
+    if (!aiReady()) {
+      photo.aiError = aiMessage("setup");
+      renderHouseList();
+      return;
+    }
+    if (navigator.onLine === false) {
+      photo.aiError = aiMessage("offline");
+      renderHouseList();
+      return;
+    }
+    if (aiAbort) return;
+    photo.aiError = "";
+    setAiProgress(true);
+    var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    aiAbort = ctrl;
+    var timedOut = false;
+    aiTimer = setTimeout(function () {
+      timedOut = true;
+      if (ctrl) ctrl.abort();
+    }, 90000);
+    var settings = aiSettings();
+    var sig = markupSig(photo);
+    buildGuidePair(photo).then(function (pair) {
+      var st = D.getState() || {};
+      var cust = D.getCust() || {};
+      return fetch(settings.url + "/api/render", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-delux-code": settings.code
+        },
+        body: JSON.stringify({
+          photo: pair.photo,
+          guide: pair.guide,
+          color: cust.color || "White",
+          size: st.size === 7 ? "7in" : "6in"
+        }),
+        signal: ctrl ? ctrl.signal : undefined
       });
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        if (!res.ok) {
+          var err = new Error((body && body.error) || "render");
+          err.status = res.status;
+          err.detail = body && body.error;
+          throw err;
+        }
+        if (!body || !body.image) throw new Error("empty");
+        photo.aiImage = "data:image/jpeg;base64," + String(body.image).replace(/^data:image\/\w+;base64,/, "");
+        photo.aiSig = sig;
+        photo.aiAt = Date.now();
+        photo.previewView = "ai";
+        photo.aiError = "";
+        return persistHouses();
+      });
+    }).then(function () {
+      finishAi();
+      renderHouseList();
+    }).catch(function (err) {
+      var kind = "other";
+      if (timedOut) kind = "timeout";
+      else if (err && err.name === "AbortError") kind = "cancel";
+      else if (navigator.onLine === false || (err && err.message === "Failed to fetch")) kind = "offline";
+      else if (err && err.status === 401) kind = "401";
+      else if (err && err.status === 503) kind = "503";
+      else if (err && (err.status === 429 || /limit/i.test(String(err.detail || "")))) kind = "limit";
+      photo.aiError = aiMessage(kind);
+      finishAi();
+      persistHouses().then(renderHouseList);
     });
   }
 
@@ -1135,7 +1339,11 @@
     extending = false;
     hideLoupe();
     $("markupEditor").hidden = true;
-    persistHouses().then(renderHouseList);
+    persistHouses().then(function () {
+      renderHouseList();
+      var card = document.querySelector('.house-card[data-house="' + editIndex + '"]');
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" });
+    });
   }
   function setTool(next) {
     tool = next;
@@ -1188,12 +1396,38 @@
   $("houseList").addEventListener("click", function (ev) {
     var edit = ev.target.closest ? ev.target.closest("button[data-house-edit]") : null;
     var del = ev.target.closest ? ev.target.closest("button[data-house-del]") : null;
+    var ai = ev.target.closest ? ev.target.closest("button[data-house-ai], button[data-house-redo]") : null;
+    var aiDel = ev.target.closest ? ev.target.closest("button[data-house-ai-del]") : null;
+    var viewBtn = ev.target.closest ? ev.target.closest("button[data-house-view]") : null;
     if (edit) openEditor(+edit.dataset.houseEdit);
     if (del) {
       houses.splice(+del.dataset.houseDel, 1);
       renderHouseList();
       persistHouses();
     }
+    if (ai) runAiRender(+(ai.dataset.houseAi || ai.dataset.houseRedo));
+    if (aiDel) {
+      var gone = houses[+aiDel.dataset.houseAiDel];
+      if (gone) {
+        delete gone.aiImage;
+        delete gone.aiSig;
+        delete gone.aiAt;
+        gone.previewView = "drawn";
+        gone.aiError = "";
+        persistHouses().then(renderHouseList);
+      }
+    }
+    if (viewBtn) {
+      var card = viewBtn.closest("[data-house]");
+      var photo = card ? houses[+card.dataset.house] : null;
+      if (photo) {
+        photo.previewView = viewBtn.dataset.houseView;
+        persistHouses().then(renderHouseList);
+      }
+    }
+  });
+  if ($("aiCancelBtn")) $("aiCancelBtn").addEventListener("click", function () {
+    if (aiAbort) aiAbort.abort();
   });
   $("houseList").addEventListener("input", function (ev) {
     var inp = ev.target.closest ? ev.target.closest("input[data-house-label]") : null;
@@ -1561,9 +1795,26 @@
   function markedPages() {
     var es = D.getLang() === "es";
     var title = es ? "Sus nuevas canaletas" : "Your new gutters";
+    var note = es ? "Vista previa de IA, la instalación final puede variar un poco" : "AI preview, final install may vary slightly";
     return Promise.all(houses.map(function (p) {
+      migratePhoto(p);
+      if (p.aiImage) {
+        return loadImage(p.aiImage).then(function (image) {
+          var canvas = document.createElement("canvas");
+          canvas.width = image.width;
+          canvas.height = image.height + 36;
+          var ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(image, 0, 0);
+          ctx.fillStyle = "#334155";
+          ctx.font = "16px sans-serif";
+          ctx.fillText(note, 12, image.height + 24);
+          return { label: p.label || "", canvas: canvas, title: title, ai: true };
+        });
+      }
       return renderPhotoCanvas(p, true).then(function (canvas) {
-        return { label: p.label || "", canvas: canvas, title: title };
+        return { label: p.label || "", canvas: canvas, title: title, ai: false };
       });
     }));
   }
@@ -1577,11 +1828,15 @@
           pdf.addPage([612, 792], "portrait");
           pdf.setFontSize(16);
           pdf.text(page.title + (page.label ? " — " + page.label : ""), 36, 40);
+          if (page.ai) {
+            pdf.setFontSize(10);
+            pdf.text(D.getLang() === "es" ? "Vista previa de IA, la instalación final puede variar un poco" : "AI preview, final install may vary slightly", 36, 54);
+          }
           var imgData = page.canvas.toDataURL("image/jpeg", 0.84);
           var maxW = 540, maxH = 700;
           var scale = Math.min(maxW / page.canvas.width, maxH / page.canvas.height);
           var w = page.canvas.width * scale, h = page.canvas.height * scale;
-          pdf.addImage(imgData, "JPEG", (612 - w) / 2, 56, w, h);
+          pdf.addImage(imgData, "JPEG", (612 - w) / 2, page.ai ? 64 : 56, w, h);
         });
       });
     });
@@ -1609,6 +1864,7 @@
     setTool: setTool,
     finishRun: function () { pending = null; scheduleDraw(); },
     renderPhotoCanvas: renderPhotoCanvas,
+    refreshAi: function () { renderHouseList(); },
     migratePhoto: migratePhoto,
     getMarkup: function () { return currentPhoto() ? currentPhoto().markup : []; },
     selectedIndex: function () { return selected; },

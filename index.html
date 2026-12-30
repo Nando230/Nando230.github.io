@@ -365,7 +365,15 @@
         <button type="button" data-view="after" class="on">After</button>
       </div>
       <div id="houseList" class="house-list"></div>
+      <p class="hint" id="aiHouseHint">Make it real stays off until the AI render URL and access code are set in Settings.</p>
     </section>
+    <div class="ai-progress" id="aiProgress" hidden>
+      <div class="ai-progress-card">
+        <b>Making it real…</b>
+        <p>This usually takes 10–30 seconds. The drawing stays saved if you cancel.</p>
+        <button type="button" id="aiCancelBtn">Cancel</button>
+      </div>
+    </div>
 
     <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
@@ -591,6 +599,16 @@
       <label class="setlab" for="stormEs">Español</label>
       <textarea class="paste" id="stormEs"></textarea>
       <button type="button" class="save-est" id="stormSaveBtn">Save templates</button>
+    </section>
+    <section class="card">
+      <h2>AI render</h2>
+      <p class="hint">Make it real stays off until both fields are filled. The address and code stay on this phone and are included in a backup.</p>
+      <label class="setlab" for="aiUrl">API URL</label>
+      <input class="search" id="aiUrl" type="url" placeholder="https://…" autocomplete="off" />
+      <label class="setlab" for="aiCode">Access code</label>
+      <input class="search" id="aiCode" type="password" placeholder="Access code" autocomplete="off" />
+      <button type="button" class="save-est" id="aiTestBtn">Test connection</button>
+      <p class="save-status" id="aiStatus" aria-live="polite"></p>
     </section>
     <section class="card">
       <h2>Backup</h2>
