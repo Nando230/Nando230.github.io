@@ -420,6 +420,55 @@
   #sheet .s-warr .s-shield img{width:100%;height:auto}
   #sheet .s-warr .big{color:#e8000d;font-weight:900;font-size:5cqw;line-height:1.05;letter-spacing:-.01em;white-space:nowrap}
   #sheet .s-warr .small{font-weight:900;font-size:2.82cqw;line-height:1.18;letter-spacing:-.02em;white-space:nowrap}
+
+  /* saved estimates / callbacks */
+  .callbacks-btn{width:100%;min-height:60px;margin-top:10px;border:2px solid var(--navy);
+    border-radius:14px;background:var(--card);font-weight:800;font-size:19px;touch-action:manipulation}
+  @media (prefers-color-scheme:dark){.callbacks-btn{border-color:var(--line)}}
+  .callbacks-btn .badge{display:inline-block;min-width:30px;padding:1px 8px;margin-left:6px;
+    border-radius:999px;background:var(--accent);color:#fff;font-size:16px;vertical-align:2px}
+  .save-est{width:100%;min-height:64px;margin-top:14px;border:none;border-radius:14px;
+    background:var(--navy);color:#fff;font-size:19px;font-weight:800;touch-action:manipulation}
+  @media (prefers-color-scheme:dark){.save-est{background:var(--chip);color:var(--ink)}}
+  .save-status{color:var(--money);font-weight:700;font-size:15.5px;text-align:center;
+    margin:8px 0 0;min-height:22px}
+  .save-status.err{color:#d40000}
+  .saved-filters{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+  .saved-filters button{min-height:48px;padding:8px 16px;border-radius:999px;
+    border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:15px}
+  .saved-filters button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .saved-empty{color:var(--muted);text-align:center;border:1.5px dashed var(--line);
+    border-radius:12px;padding:20px 14px;font-size:16px}
+  .saved-card{border:1.5px solid var(--line);border-radius:14px;padding:14px;margin-top:10px}
+  .saved-card.dim{opacity:.55}
+  .saved-top{display:flex;align-items:flex-start;gap:10px}
+  .saved-name{flex:1;min-width:0;font-weight:800;font-size:19px;overflow-wrap:anywhere}
+  .saved-price{font-family:"Barlow Condensed",sans-serif;font-size:32px;font-weight:700;
+    line-height:1;color:var(--money);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .saved-meta{color:var(--muted);font-size:14.5px;margin-top:3px;overflow-wrap:anywhere}
+  .saved-meta .left{font-weight:800;color:var(--ink)}
+  .saved-meta .left.soon{color:#d40000}
+  .status-chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:13px;
+    font-weight:800;background:var(--accent-soft);color:var(--accent);vertical-align:2px;margin-left:6px}
+  .status-chip.sold{background:var(--money-soft);color:var(--money)}
+  .status-chip.not{background:var(--chip);color:var(--muted)}
+  .saved-actions{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+  .saved-actions a,.saved-actions button{min-height:54px;border-radius:12px;font-weight:800;
+    font-size:16px;display:flex;align-items:center;justify-content:center;text-decoration:none;
+    touch-action:manipulation;padding:6px 2px;text-align:center}
+  .act-call{background:var(--money);color:#fff;border:none}
+  @media (prefers-color-scheme:dark){.act-call{color:#06281a}}
+  .act-text{background:var(--accent);color:#fff;border:none}
+  .act-load{background:var(--navy);color:#fff;border:none}
+  @media (prefers-color-scheme:dark){.act-load{background:var(--chip);color:var(--ink)}}
+  .act-off{opacity:.4;pointer-events:none}
+  .saved-status-row{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;margin-top:8px}
+  .saved-status-row button{min-height:50px;border-radius:12px;border:1.5px solid var(--line);
+    background:var(--card);font-weight:700;font-size:14px;padding:6px 2px;touch-action:manipulation}
+  .saved-status-row button.on{border-color:var(--accent);background:var(--accent-soft)}
+  .saved-status-row button.del{color:#d40000}
+  .saved-status-row button.del.arm{background:#d40000;color:#fff;border-color:#d40000}
+  @media (max-width:430px){.saved-status-row{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -434,6 +483,7 @@
   </section>
 
   <button type="button" class="newcust" id="newCustBtn">+ New customer</button>
+  <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
 
   <section class="card" aria-label="Measurements">
     <h2>Measure the house</h2>
@@ -685,12 +735,28 @@
       </div>
     </div>
 
+    <button type="button" class="save-est" id="saveEstimateBtn">Save estimate for callback</button>
+    <p class="save-status" id="saveStatus" aria-live="polite"></p>
+
     <div class="dl-row">
       <button type="button" class="dl-share" id="shareSheet">Share estimate</button>
       <button type="button" class="dl-img" id="dlPng">Download Image</button>
       <button type="button" class="dl-pdf" id="dlPdf">Download PDF</button>
     </div>
     <p class="dl-status" id="dlStatus" aria-live="polite"></p>
+  </section>
+
+  <section class="card" id="savedCard" aria-label="Saved estimates and callbacks">
+    <h2>Saved / Callbacks</h2>
+    <p class="hint">Estimates auto-delete after 30 days. Open callbacks first, newest on top.</p>
+    <div class="saved-filters" id="savedFilters" role="group" aria-label="Filter saved estimates">
+      <button type="button" data-filter="all" class="on" aria-pressed="true">All</button>
+      <button type="button" data-filter="open" aria-pressed="false">Open</button>
+      <button type="button" data-filter="sold" aria-pressed="false">Sold</button>
+      <button type="button" data-filter="not" aria-pressed="false">Not interested</button>
+    </div>
+    <div id="savedList"></div>
+    <p class="save-status" id="savedStatus" aria-live="polite"></p>
   </section>
 
   <button type="button" class="morebtn" id="moreBtn" aria-expanded="false" aria-controls="moreSection">More &mdash; what to say, quick table, reminders &#9662;</button>
@@ -1387,6 +1453,222 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
     }).catch(function(){ busy(btn,false); setDlStatus("Couldn't prepare the sheet \u2014 check your connection and try again."); });
   });
   syncColorChips();
+
+  /* --- saved estimates / callbacks (30-day auto-delete) ---
+     Stored on this phone/browser only (localStorage), so the list
+     survives closing and reopening the home-screen app. Anything
+     older than 30 days from when it was saved is permanently
+     removed on load and whenever the list is opened/refreshed. */
+  var SAVED_KEY = "delux-gutter-estimates-v1";
+  var SAVED_TTL = 30 * 24 * 60 * 60 * 1000;
+  var savedFilter = "all";
+  var armedDelete = null;
+
+  function escHtml(t){
+    var d = document.createElement("div");
+    d.textContent = t == null ? "" : String(t);
+    return d.innerHTML;
+  }
+  function loadSaved(){
+    var list = [];
+    try {
+      var raw = window.localStorage.getItem(SAVED_KEY);
+      if (raw) list = JSON.parse(raw) || [];
+    } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    var now = Date.now();
+    var kept = list.filter(function(e){
+      return e && e.savedAt && (now - e.savedAt) < SAVED_TTL;
+    });
+    if (kept.length !== list.length) persistSaved(kept, true);
+    return kept;
+  }
+  function persistSaved(list, silent){
+    try {
+      window.localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+      return true;
+    } catch (e) {
+      if (!silent) savedMsg("Couldn't save on this phone — storage is full or blocked. Screenshot the sheet so you don't lose it.", true);
+      return false;
+    }
+  }
+  function savedMsg(msg, isErr){
+    ["saveStatus","savedStatus"].forEach(function(id){
+      var el = $(id);
+      el.textContent = msg || "";
+      el.classList.toggle("err", !!isErr);
+    });
+  }
+  function daysLeft(e){
+    return Math.max(0, Math.ceil((e.savedAt + SAVED_TTL - Date.now()) / 86400000));
+  }
+  function statusLabel(st){
+    return st === "sold" ? "Sold" : st === "not" ? "Not interested"
+      : st === "later" ? "Callback later" : "Open";
+  }
+  function renderSaved(){
+    var list = loadSaved(); /* also purges anything past 30 days */
+    var openCount = list.filter(function(e){ return e.status !== "sold" && e.status !== "not"; }).length;
+    $("callbacksBadge").textContent = openCount;
+    $("callbacksBtn").setAttribute("aria-label",
+      "Saved estimates and callbacks, " + openCount + " open");
+    document.querySelectorAll("#savedFilters button").forEach(function(b){
+      var on = b.dataset.filter === savedFilter;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+    var rank = function(e){ return (e.status === "sold" || e.status === "not") ? 1 : 0; };
+    var shown = list.filter(function(e){
+      if (savedFilter === "open") return rank(e) === 0;
+      if (savedFilter === "sold") return e.status === "sold";
+      if (savedFilter === "not") return e.status === "not";
+      return true;
+    }).sort(function(a,b){
+      return rank(a) - rank(b) || b.savedAt - a.savedAt;
+    });
+    if (!shown.length){
+      $("savedList").innerHTML = '<div class="saved-empty">' +
+        (list.length ? "Nothing in this filter."
+          : "No saved estimates yet &mdash; save one after you quote a house.") + "</div>";
+      return;
+    }
+    $("savedList").innerHTML = shown.map(function(e){
+      var left = daysLeft(e);
+      var digits = String(e.cust && e.cust.phone || "").replace(/\D/g, "");
+      var tel = digits.length === 10 ? "+1" + digits : digits;
+      var first = String(e.cust && e.cust.name || "").trim().split(/\s+/)[0] || "there";
+      var msg = "Hi " + first + ", this is Fernando — I work with Delux Seamless Gutters. " +
+        "Following up on your estimate of " + money(e.grand) + " for the 6-inch seamless gutters" +
+        (e.tela > 0 ? " and lanai screen" : "") +
+        ". Did you already get it taken care of, or are you still looking to get it done? " +
+        "It's 10% down to schedule, the rest when it's finished, and we take cards with no credit card surcharge.";
+      var savedDate = new Date(e.savedAt).toLocaleDateString("en-US",
+        { month:"short", day:"numeric", year:"numeric" });
+      var meta = [
+        e.cust && e.cust.phone ? formatPhone(e.cust.phone, true) : "",
+        e.cust && e.cust.city ? e.cust.city : "",
+        fmtFt(e.state ? e.state.gutter : 0) + " ft gutter",
+        e.state ? e.state.drops + " drops" : "",
+        e.tela > 0 ? "tela " + money(e.tela) : "",
+        "saved " + savedDate
+      ].filter(Boolean).join(" · ");
+      var dim = (e.status === "sold" || e.status === "not") ? " dim" : "";
+      return '<div class="saved-card' + dim + '">' +
+        '<div class="saved-top"><div class="saved-name">' +
+          escHtml((e.cust && e.cust.name) || "No name") +
+          '<span class="status-chip ' + escHtml(e.status || "open") + '">' + statusLabel(e.status) + "</span></div>" +
+          '<div class="saved-price">' + money(e.grand) + "</div></div>" +
+        '<div class="saved-meta">' + escHtml(meta) +
+          ' · <span class="left' + (left <= 5 ? " soon" : "") + '">' +
+          left + (left === 1 ? " day" : " days") + " left</span></div>" +
+        '<div class="saved-actions">' +
+          (tel ? '<a class="act-call" href="tel:' + tel + '">Call</a>' +
+                 '<a class="act-text" href="sms:' + tel + '?&body=' + encodeURIComponent(msg) + '">Text</a>'
+               : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
+          '<button type="button" class="act-load" data-saved-act="load" data-id="' + e.id + '">Load</button>' +
+        "</div>" +
+        '<div class="saved-status-row">' +
+          '<button type="button" data-saved-act="sold" data-id="' + e.id + '"' +
+            (e.status === "sold" ? ' class="on"' : "") + ">Mark sold</button>" +
+          '<button type="button" data-saved-act="not" data-id="' + e.id + '"' +
+            (e.status === "not" ? ' class="on"' : "") + ">Not interested</button>" +
+          '<button type="button" data-saved-act="later" data-id="' + e.id + '"' +
+            (e.status === "later" ? ' class="on"' : "") + ">Callback later</button>" +
+          '<button type="button" class="del' + (armedDelete === e.id ? " arm" : "") +
+            '" data-saved-act="delete" data-id="' + e.id + '">' +
+            (armedDelete === e.id ? "Tap again to delete" : "Delete") + "</button>" +
+        "</div></div>";
+    }).join("");
+  }
+  function saveEstimate(){
+    var phoneEl = $("custPhone");
+    phoneEl.value = formatPhone(phoneEl.value, true);
+    cust.phone = phoneEl.value;
+    cust.name = $("custName").value;
+    if (!cust.name.trim() && !cust.phone.replace(/\D/g, "")){
+      savedMsg("Add a name or phone first, then save.", true);
+      $("custName").focus();
+      return;
+    }
+    var c = calc();
+    var entry = {
+      id: Date.now() + "-" + Math.random().toString(36).slice(2, 8),
+      savedAt: Date.now(),
+      status: "open",
+      cust: { name: cust.name.trim(), phone: cust.phone, addr: cust.addr,
+              city: cust.city, color: cust.color, date: cust.date },
+      state: { gutter: state.gutter, corners: state.corners, drops: state.drops,
+               stories: state.stories, disc: state.disc, diff: state.diff,
+               small: state.small, screenOn: state.screenOn,
+               lanaiL: state.lanaiL, lanaiW: state.lanaiW,
+               screenRate: state.screenRate, override: state.override,
+               overrideAmt: state.overrideAmt, mode: state.mode },
+      runs: runs.slice(),
+      regular: c.regular, tela: c.tela, grand: c.grand, deposit: c.deposit
+    };
+    var list = loadSaved();
+    list.unshift(entry);
+    if (!persistSaved(list)) return;
+    armedDelete = null;
+    renderSaved();
+    savedMsg("Saved — deletes in 30 days. Find it under Saved / Callbacks.");
+  }
+  function loadEstimate(e){
+    state = Object.assign({}, DEFAULTS, e.state || {}, { hideCut: state.hideCut });
+    runs = Array.isArray(e.runs) ? e.runs.slice() : [];
+    editingRun = -1; runsBackup = null; runsTouched = runs.length > 0;
+    $("runInput").value = ""; runStatus("");
+    cust.name = e.cust.name || ""; cust.phone = e.cust.phone || "";
+    cust.addr = e.cust.addr || ""; cust.city = e.cust.city || "";
+    cust.color = e.cust.color || "White"; cust.date = e.cust.date || cust.date;
+    $("custName").value = cust.name;
+    $("custPhone").value = formatPhone(cust.phone, true);
+    cust.phone = $("custPhone").value;
+    $("custAddr").value = cust.addr;
+    $("custCity").value = cust.city;
+    $("custColor").value = cust.color;
+    $("custDate").value = cust.date;
+    syncColorChips();
+    render();
+    savedMsg("Loaded " + (cust.name || "estimate") + " — " + money(e.grand) + ".");
+    $("sheetCard").scrollIntoView({ behavior:"smooth", block:"start" });
+  }
+  $("saveEstimateBtn").addEventListener("click", saveEstimate);
+  $("callbacksBtn").addEventListener("click", function(){
+    renderSaved(); /* opening the list also purges past-30-day estimates */
+    $("savedCard").scrollIntoView({ behavior:"smooth", block:"start" });
+  });
+  document.querySelectorAll("#savedFilters button").forEach(function(b){
+    b.addEventListener("click", function(){
+      savedFilter = b.dataset.filter;
+      armedDelete = null;
+      renderSaved();
+    });
+  });
+  $("savedList").addEventListener("click", function(ev){
+    var btn = ev.target.closest ? ev.target.closest("button[data-saved-act]") : null;
+    if (!btn) return;
+    var list = loadSaved();
+    var e = null;
+    for (var i = 0; i < list.length; i++) if (list[i].id === btn.dataset.id) e = list[i];
+    if (!e) { renderSaved(); return; }
+    var act = btn.dataset.savedAct;
+    if (act === "load"){ armedDelete = null; loadEstimate(e); return; }
+    if (act === "delete"){
+      if (armedDelete !== e.id){ armedDelete = e.id; renderSaved(); return; }
+      list = list.filter(function(x){ return x.id !== e.id; });
+      armedDelete = null;
+      if (persistSaved(list)) savedMsg("Deleted.");
+      renderSaved();
+      return;
+    }
+    /* sold / not / later — tapping the active one again reopens it */
+    e.status = (e.status === act) ? "open" : act;
+    armedDelete = null;
+    if (persistSaved(list)) savedMsg(statusLabel(e.status) + " — " + (e.cust.name || "estimate") + ".");
+    renderSaved();
+  });
+  renderSaved(); /* purge expired + set the badge on app load */
 
   /* --- render --- */
   function render(keepFocus){
