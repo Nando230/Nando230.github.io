@@ -1363,7 +1363,7 @@ if ("serviceWorker" in navigator) {
     });
     if (!shown.length) {
       $("savedList").innerHTML = '<div class="saved-empty">' +
-        (list.length ? "Nothing in this filter." : "No saved estimates yet — save one after you quote a house.") + "</div>";
+        (list.length ? "Nothing in this filter." : "No saved estimates yet. Quote a house, then save it here for the callback.") + "</div>";
       renderDueStrip();
       return;
     }
@@ -1510,6 +1510,18 @@ if ("serviceWorker" in navigator) {
   $("leadsBtn").addEventListener("click", function () { renderLeads(); openPanel("leadsPanel"); });
   $("statsBtn").addEventListener("click", function () { renderStats(); openPanel("statsPanel"); });
   $("settingsBtn").addEventListener("click", function () { openPanel("settingsPanel"); });
+  if ($("toolsBtn")) $("toolsBtn").addEventListener("click", function () {
+    var open = $("toolsDrawer").hidden;
+    $("toolsDrawer").hidden = !open;
+    $("toolsBtn").setAttribute("aria-expanded", String(open));
+    $("toolsBtn").textContent = open ? "Hide tools" : "More tools";
+  });
+  document.querySelectorAll(".flow [data-jump]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = $(btn.getAttribute("data-jump"));
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
 
   function phoneKey(p) {
     var d = String(p || "").replace(/\D/g, "");
@@ -1931,7 +1943,7 @@ if ("serviceWorker" in navigator) {
           "Run " + (i + 1) + " — " + fmtFt(v) + " ft<small>tap to fix</small></button>" +
           '<button type="button" class="del" data-act="del" data-i="' + i + '" aria-label="Delete run ' + (i + 1) + '">×</button></div>';
       }).join("")
-        : '<div class="runs-empty">No runs yet — your walls will list here as you roll them.</div>';
+        : '<div class="runs-empty">No walls yet. Roll the first wall, type the feet, then tap Add run.</div>';
     }
     if (!keepFocus || document.activeElement !== $("gutter")) $("gutter").value = state.gutter;
     if (!keepFocus || document.activeElement !== $("corners")) $("corners").value = state.corners;
