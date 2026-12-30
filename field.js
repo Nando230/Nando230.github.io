@@ -336,7 +336,7 @@
     var list = D.loadSaved();
     list.forEach(function (e) {
       if (e.id === id) {
-        e.status = "sold";
+        e.status = (e.schedule && e.schedule.date) ? "scheduled" : "sold";
         e.soldAt = Date.now();
         e.approved = true;
         e.sign = D.getSign();

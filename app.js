@@ -234,7 +234,8 @@ if ("serviceWorker" in navigator) {
     return e;
   }
   function isExpired(e) {
-    if (!e || e.status === "sold") return false;
+    if (!e || e.status === "sold" || e.status === "scheduled" || e.status === "completed") return false;
+    if (e.schedule && e.schedule.date) return false;
     var t = e.savedAt || 0;
     return t && (Date.now() - t) >= SAVED_TTL;
   }
@@ -380,13 +381,14 @@ if ("serviceWorker" in navigator) {
     return "";
   }
   function statusLabel(st) {
-    return st === "sold" ? "Sold" : st === "not" ? "Not interested"
-      : st === "later" ? "Callback later" : "Open";
+    return st === "sold" ? "Sold" : st === "scheduled" ? "Scheduled" : st === "completed" ? "Completed"
+      : st === "not" ? "Not interested" : st === "later" ? "Callback later" : "Open";
   }
   function leadStatusLabel(st) {
     return ({
       new: "New", noanswer: "No answer", voicemail: "Left voicemail", callback: "Callback",
-      not: "Not interested", appointment: "Appointment set", quoted: "Quoted"
+      not: "Not interested", appointment: "Appointment set", quoted: "Quoted",
+      scheduled: "Scheduled"
     })[st] || "New";
   }
 
@@ -1263,7 +1265,9 @@ if ("serviceWorker" in navigator) {
           entry.estimateNo = prev.estimateNo || estimateNo;
           entry.soldAt = prev.soldAt;
           entry.followUp = prev.followUp || "";
-          if (prev.status === "sold") entry.status = "sold";
+          if (prev.schedule) entry.schedule = prev.schedule;
+          if (prev.jobDoneAt) entry.jobDoneAt = prev.jobDoneAt;
+          if (prev.status === "sold" || prev.status === "scheduled" || prev.status === "completed") entry.status = prev.status;
           list[i] = entry;
           found = true;
           break;
@@ -1340,7 +1344,7 @@ if ("serviceWorker" in navigator) {
 
   function renderSaved() {
     var list = loadSaved();
-    var openCount = list.filter(function (e) { return e.status !== "sold" && e.status !== "not"; }).length;
+    var openCount = list.filter(function (e) { return e.status !== "sold" && e.status !== "scheduled" && e.status !== "completed" && e.status !== "not"; }).length;
     $("callbacksBadge").textContent = openCount;
     $("callbacksBtn").setAttribute("aria-label", "Saved estimates and callbacks, " + openCount + " open");
     document.querySelectorAll("#savedFilters button").forEach(function (b) {
@@ -1354,7 +1358,7 @@ if ("serviceWorker" in navigator) {
       var blob = [e.cust && e.cust.name, e.cust && e.cust.phone, e.cust && e.cust.addr, e.cust && e.cust.city].join(" ");
       if (!matchesSearch(blob, q)) return false;
       if (savedFilter === "open") return rank(e) === 0;
-      if (savedFilter === "sold") return e.status === "sold";
+      if (savedFilter === "sold") return e.status === "sold" || e.status === "scheduled" || e.status === "completed";
       if (savedFilter === "not") return e.status === "not";
       if (savedFilter === "due") return !!dueKind(e.followUp) && e.status !== "sold" && e.status !== "not";
       return true;
@@ -1394,9 +1398,13 @@ if ("serviceWorker" in navigator) {
       ].filter(Boolean).join(" · ");
       var expire = e.status === "sold"
         ? "Sold — kept in sales history"
+        : e.status === "scheduled"
+        ? "Scheduled — kept on the calendar"
+        : e.status === "completed"
+        ? "Completed — kept in sales history"
         : left + (left === 1 ? " day" : " days") + " until this unsold quote expires";
       var due = dueKind(e.followUp);
-      var dim = (e.status === "sold" || e.status === "not") ? " dim" : "";
+      var dim = (e.status === "sold" || e.status === "scheduled" || e.status === "completed" || e.status === "not") ? " dim" : "";
       return '<div class="saved-card' + dim + '">' +
         '<div class="saved-top"><div class="saved-name">' +
           escHtml((e.cust && e.cust.name) || "No name") +
@@ -1405,7 +1413,7 @@ if ("serviceWorker" in navigator) {
           "</div>" +
           '<div class="saved-price">' + money(e.grand) + "</div></div>" +
         '<div class="saved-meta">' + escHtml(meta) +
-          ' · <span class="left' + (e.status !== "sold" && left <= 5 ? " soon" : "") + '">' + expire + "</span></div>" +
+          ' · <span class="left' + (e.status !== "sold" && e.status !== "scheduled" && e.status !== "completed" && left <= 5 ? " soon" : "") + '">' + expire + "</span></div>" +
         '<div class="follow"><label>Follow up</label><input type="date" data-saved-follow="' + e.id + '" value="' + escHtml(e.followUp || "") + '" /></div>' +
         '<div class="saved-actions">' +
           (tel ? '<a class="act-call" href="' + tel + '">Call</a>' +
@@ -1635,6 +1643,7 @@ if ("serviceWorker" in navigator) {
                  '<a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-lead-act="quote" data-id="' + e.id + '">Make quote</button>' +
+          '<button type="button" class="act-copy" data-lead-act="schedule" data-id="' + e.id + '">Schedule</button>' +
           '<button type="button" class="act-copy del' + (armedLeadDelete === e.id ? " arm" : "") + '" data-lead-act="delete" data-id="' + e.id + '">' +
             (armedLeadDelete === e.id ? "Tap again" : "Delete") + "</button>" +
         "</div>" +
@@ -1684,6 +1693,10 @@ if ("serviceWorker" in navigator) {
     for (var i = 0; i < list2.length; i++) if (list2[i].id === btn.dataset.id) e = list2[i];
     if (!e) return;
     var act = btn.dataset.leadAct;
+    if (act === "schedule") {
+      if (window.deluxScheduleLead) window.deluxScheduleLead(e);
+      return;
+    }
     if (act === "delete") {
       if (armedLeadDelete !== e.id) { armedLeadDelete = e.id; renderLeads(); return; }
       persistLeads(list2.filter(function (x) { return x.id !== e.id; }));
