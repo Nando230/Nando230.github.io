@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="color-scheme" content="light dark" />
-<meta name="theme-color" content="#0f2233" />
+<meta name="color-scheme" content="light" />
+<meta name="theme-color" content="#102033" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -22,6 +22,20 @@
 <body>
 <main class="wrap">
 
+  <header class="app-head">
+    <img class="app-logo" src="img/logo.png" alt="" width="48" height="48" />
+    <div>
+      <p class="app-kicker">Delux Seamless Gutters</p>
+      <h1>Field quote</h1>
+    </div>
+  </header>
+  <nav class="flow" aria-label="Quote steps">
+    <button type="button" data-jump="measureCard">Measure</button>
+    <button type="button" data-jump="quoteCard">Price</button>
+    <button type="button" data-jump="sheetCard">Customer</button>
+    <button type="button" data-jump="saveEstimateBtn">Save</button>
+  </nav>
+
   <button type="button" class="due-strip" id="dueStrip" hidden>
     Due today / Overdue
     <small id="dueStripSub">Tap to open follow-ups</small>
@@ -36,19 +50,22 @@
     <div class="rate"><b id="formulaRate">$7</b><span>per combined ft</span></div>
   </section>
 
-  <button type="button" class="newcust" id="newCustBtn">+ New customer</button>
+  <button type="button" class="newcust" id="newCustBtn">New customer</button>
   <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
-  <div class="navrow">
-    <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
-    <button type="button" id="statsBtn">Stats</button>
-    <button type="button" id="settingsBtn">Settings</button>
-  </div>
-  <div class="navrow navrow-2">
-    <button type="button" id="stormBtn">Storm texts</button>
-    <button type="button" id="mapBtn">Lead map</button>
+  <button type="button" class="morebtn tools-toggle" id="toolsBtn" aria-expanded="false" aria-controls="toolsDrawer">More tools</button>
+  <div id="toolsDrawer" hidden>
+    <div class="navrow">
+      <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
+      <button type="button" id="statsBtn">Stats</button>
+      <button type="button" id="settingsBtn">Settings</button>
+    </div>
+    <div class="navrow navrow-2">
+      <button type="button" id="stormBtn">Storm texts</button>
+      <button type="button" id="mapBtn">Lead map</button>
+    </div>
   </div>
 
-  <section class="card" aria-label="Measurements">
+  <section class="card" id="measureCard" aria-label="Measurements">
     <h2>Measure the house</h2>
     <p class="hint">Rolling the house? Use <b>By runs</b> — one tap per wall, no paper sketch.</p>
 
@@ -213,7 +230,7 @@
     </div>
   </section>
 
-  <section class="card result" aria-label="Quote">
+  <section class="card result" id="quoteCard" aria-label="Quote">
     <h2>The quote</h2>
     <p class="eq" id="eq"></p>
     <div class="lines">
@@ -373,6 +390,7 @@
 
     <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
+        <button type="button" id="markupCloseBtn" aria-label="Close">Close</button>
         <button type="button" id="markupFineBtn">Fine-tune</button>
         <b id="markupTitle">Front</b>
         <button type="button" id="markupUndoBtn">Undo</button>
@@ -381,12 +399,21 @@
         <canvas id="markupCanvas"></canvas>
         <canvas id="markupLoupe" width="236" height="236" hidden></canvas>
         <p class="markup-hint-overlay" id="markupHintOverlay" hidden>Tap both ends of a gutter.</p>
+        <button type="button" id="markupTrash" hidden aria-label="Delete selected">Delete</button>
       </div>
       <div class="markup-tools" id="markupTools">
         <button type="button" data-tool="gutter" class="on">Gutters</button>
         <button type="button" data-tool="down" id="markupDownBtn" hidden>Downspouts</button>
       </div>
-      <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
+      <div class="markup-length" id="markupLength" hidden>
+        <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
+        <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
+        <button type="button" id="markupGroundReset">Reset to ground</button>
+      </div>
+      <div class="markup-bottom">
+        <button type="button" class="markup-delete" id="markupDeleteBtn" disabled>Delete</button>
+        <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
+      </div>
       <div class="markup-fine" id="markupFine" hidden>
         <div class="side-row" id="houseSideRow">
           <button type="button" data-side="Front" class="on">Front</button>
@@ -409,15 +436,10 @@
           <button type="button" id="markupExtendBtn">Extend</button>
         </div>
         <div class="markup-nudge" id="markupNudge" hidden>
-          <button type="button" data-nudge="left" aria-label="Nudge left">◀</button>
-          <button type="button" data-nudge="up" aria-label="Nudge up">▲</button>
-          <button type="button" data-nudge="down" aria-label="Nudge down">▼</button>
-          <button type="button" data-nudge="right" aria-label="Nudge right">▶</button>
-        </div>
-        <div class="markup-length" id="markupLength" hidden>
-          <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
-          <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
-          <button type="button" id="markupGroundReset">Reset to ground</button>
+          <button type="button" data-nudge="left" aria-label="Nudge left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-nudge="up" aria-label="Nudge up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 14.5 12 8l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-nudge="down" aria-label="Nudge down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 9.5 12 16l6.5-6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+          <button type="button" data-nudge="right" aria-label="Nudge right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
         <div class="markup-sliders" id="markupSliders" hidden>
           <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
@@ -432,6 +454,7 @@
       <div class="customer-stage" id="customerStage">
         <canvas id="customerCanvas"></canvas>
         <img class="customer-logo" src="img/logo.png" alt="" />
+        <button type="button" id="customerCloseBtn" aria-label="Close">Close</button>
         <p class="customer-note" id="customerNote" hidden></p>
       </div>
       <div class="customer-bar">
@@ -640,7 +663,10 @@
       <label class="setlab" for="aiUrl">API URL</label>
       <input class="search" id="aiUrl" type="url" placeholder="https://…" autocomplete="off" />
       <label class="setlab" for="aiCode">Access code</label>
-      <input class="search" id="aiCode" type="password" placeholder="Access code" autocomplete="off" />
+      <div class="ai-code-row">
+        <input class="search" id="aiCode" type="text" placeholder="Access code" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button type="button" id="aiCodeEye" aria-pressed="false">Hide</button>
+      </div>
       <button type="button" class="save-est" id="aiTestBtn">Test connection</button>
       <p class="save-status" id="aiStatus" aria-live="polite"></p>
     </section>

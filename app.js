@@ -188,6 +188,11 @@ if ("serviceWorker" in navigator) {
   function writeJson(key, value) {
     window.localStorage.setItem(key, JSON.stringify(value));
   }
+  function cleanAiCode(value) {
+    return String(value || "")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[\s"'“”‘’`]/g, "");
+  }
   function loadSettings() {
     var s = Object.assign({}, SETTINGS_DEFAULTS, readJson(SETTINGS_KEY, {}));
     s.defaultDisc = clamp(Number(s.defaultDisc) || 0, 0, MAX_DISC);
@@ -200,7 +205,7 @@ if ("serviceWorker" in navigator) {
     s.zelleTo = String(s.zelleTo || "");
     s.cardLink = String(s.cardLink || "");
     s.aiUrl = String(s.aiUrl || "");
-    s.aiCode = String(s.aiCode || "");
+    s.aiCode = cleanAiCode(s.aiCode);
     s.formulaOpen = !!s.formulaOpen;
     return s;
   }
@@ -1358,7 +1363,7 @@ if ("serviceWorker" in navigator) {
     });
     if (!shown.length) {
       $("savedList").innerHTML = '<div class="saved-empty">' +
-        (list.length ? "Nothing in this filter." : "No saved estimates yet — save one after you quote a house.") + "</div>";
+        (list.length ? "Nothing in this filter." : "No saved estimates yet. Quote a house, then save it here for the callback.") + "</div>";
       renderDueStrip();
       return;
     }
@@ -1505,6 +1510,18 @@ if ("serviceWorker" in navigator) {
   $("leadsBtn").addEventListener("click", function () { renderLeads(); openPanel("leadsPanel"); });
   $("statsBtn").addEventListener("click", function () { renderStats(); openPanel("statsPanel"); });
   $("settingsBtn").addEventListener("click", function () { openPanel("settingsPanel"); });
+  if ($("toolsBtn")) $("toolsBtn").addEventListener("click", function () {
+    var open = $("toolsDrawer").hidden;
+    $("toolsDrawer").hidden = !open;
+    $("toolsBtn").setAttribute("aria-expanded", String(open));
+    $("toolsBtn").textContent = open ? "Hide tools" : "More tools";
+  });
+  document.querySelectorAll(".flow [data-jump]").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var target = $(btn.getAttribute("data-jump"));
+      if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  });
 
   function phoneKey(p) {
     var d = String(p || "").replace(/\D/g, "");
@@ -1724,7 +1741,8 @@ if ("serviceWorker" in navigator) {
   }
   function saveAiSettings() {
     settings.aiUrl = String(($("aiUrl") && $("aiUrl").value) || "").trim();
-    settings.aiCode = String(($("aiCode") && $("aiCode").value) || "").trim();
+    settings.aiCode = cleanAiCode(($("aiCode") && $("aiCode").value) || "");
+    if ($("aiCode")) $("aiCode").value = settings.aiCode;
     saveSettings();
     if (window.DeluxPreview && window.DeluxPreview.refreshAi) window.DeluxPreview.refreshAi();
   }
@@ -1742,12 +1760,30 @@ if ("serviceWorker" in navigator) {
     status.textContent = "Checking…";
     fetch(base + "/api/health", { method: "GET" }).then(function (res) {
       return res.json().then(function (body) {
-        if (res.ok && body && body.ok) status.textContent = "Connected.";
-        else status.textContent = "The AI render service did not answer correctly.";
+        if (!(res.ok && body && body.ok)) {
+          status.textContent = "The server answered, but it is not ready.";
+          return null;
+        }
+        return fetch(base + "/api/render", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-delux-code": settings.aiCode },
+          body: "{}"
+        });
       });
+    }).then(function (res) {
+      if (!res) return;
+      if (res.status === 401) status.textContent = "Server reached, but the access code was not accepted.";
+      else status.textContent = "Connected. The access code was accepted.";
     }).catch(function () {
       status.textContent = navigator.onLine === false ? "No connection. Try again when the phone is online." : "Could not reach the AI render service.";
     });
+  });
+  if ($("aiCodeEye")) $("aiCodeEye").addEventListener("click", function () {
+    var input = $("aiCode");
+    var hide = input.type === "text";
+    input.type = hide ? "password" : "text";
+    $("aiCodeEye").textContent = hide ? "Show" : "Hide";
+    $("aiCodeEye").setAttribute("aria-pressed", String(hide));
   });
   $("settingsBtn").addEventListener("click", fillAiSettings);
   function applyFormulaOpen() {
@@ -1907,7 +1943,7 @@ if ("serviceWorker" in navigator) {
           "Run " + (i + 1) + " — " + fmtFt(v) + " ft<small>tap to fix</small></button>" +
           '<button type="button" class="del" data-act="del" data-i="' + i + '" aria-label="Delete run ' + (i + 1) + '">×</button></div>';
       }).join("")
-        : '<div class="runs-empty">No runs yet — your walls will list here as you roll them.</div>';
+        : '<div class="runs-empty">No walls yet. Roll the first wall, type the feet, then tap Add run.</div>';
     }
     if (!keepFocus || document.activeElement !== $("gutter")) $("gutter").value = state.gutter;
     if (!keepFocus || document.activeElement !== $("corners")) $("corners").value = state.corners;
