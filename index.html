@@ -51,6 +51,7 @@
   </section>
 
   <button type="button" class="newcust" id="newCustBtn">New customer</button>
+  <button type="button" class="callbacks-btn" id="addLeadsHomeBtn">Add leads</button>
   <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
   <button type="button" class="callbacks-btn" id="jobsBtn">Jobs<span class="badge" id="jobsBadge">0</span></button>
   <button type="button" class="due-strip job-strip" id="jobStrip" hidden>
@@ -244,7 +245,8 @@
     </div>
     <div class="grand">
       <div class="cap" id="grandCap">Grand total</div>
-      <div class="total" id="grandAmt" aria-live="polite"></div>
+      <button type="button" class="total price-tap" id="grandAmt" aria-live="polite" aria-label="Edit price"></button>
+      <button type="button" class="price-chip" id="priceChip" hidden></button>
       <div class="per" id="perFt"></div>
     </div>
     <div class="split">
@@ -570,7 +572,7 @@
 
 <div class="bar">
   <div class="in">
-    <div><div class="cap" id="barCap">Grand total</div><div class="total" id="barTotal"></div></div>
+    <div><div class="cap" id="barCap">Grand total</div><button type="button" class="total price-tap" id="barTotal" aria-label="Edit price"></button></div>
     <div class="dep"><div class="cap">10% down</div><div class="amt" id="barDep"></div></div>
     <button type="button" class="sheetbtn" id="barSheetBtn">Estimate<br />Sheet</button>
   </div>
@@ -596,18 +598,76 @@
   </div>
 </div>
 
+<div class="modal-back" id="priceModal" hidden>
+  <div class="modal price-modal" role="dialog" aria-modal="true" aria-labelledby="priceModalTitle">
+    <h2 id="priceModalTitle">Your price</h2>
+    <p class="hint">This replaces the calculated price before the discount. The discount still comes off after.</p>
+    <label class="setlab" for="priceCustomInput">Price before discount</label>
+    <input class="price-input" id="priceCustomInput" type="text" inputmode="decimal" />
+    <p class="hint" id="priceCalcNote"></p>
+    <div class="row">
+      <button type="button" class="no" id="priceCancelBtn">Cancel</button>
+      <button type="button" class="yes" id="priceSaveBtn">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel" id="addLeadsPanel" hidden>
+  <div class="panel-in">
+    <div class="panel-top">
+      <button type="button" class="panel-back" data-close="addLeadsPanel">Back</button>
+      <h2>Add leads</h2>
+    </div>
+    <p class="added-today" id="addedToday">Added today: 0</p>
+    <div class="lang-toggle" id="intakeKindToggle" role="group" aria-label="Lead type">
+      <button type="button" data-kind="cold" class="on">Cold lead</button>
+      <button type="button" data-kind="past">Past quote follow-up</button>
+    </div>
+    <div class="lang-toggle" id="leadLangToggle" role="group" aria-label="Text language">
+      <button type="button" data-lang="en" class="on">English</button>
+      <button type="button" data-lang="es">Español</button>
+    </div>
+    <label class="setlab" for="intakeName">Name</label>
+    <input class="big-input" id="intakeName" type="text" autocapitalize="words" autocomplete="name" />
+    <label class="setlab" for="intakePhone">Phone</label>
+    <input class="big-input" id="intakePhone" type="tel" inputmode="tel" autocomplete="tel" />
+    <label class="setlab" for="intakeAddr">Address (optional)</label>
+    <input class="big-input" id="intakeAddr" type="text" autocapitalize="words" />
+    <label class="setlab" for="intakeNotes">Notes (optional)</label>
+    <input class="big-input" id="intakeNotes" type="text" />
+    <label class="setlab" for="intakeSource">Source</label>
+    <input class="big-input" id="intakeSource" type="text" value="Paper list" />
+    <div id="pastQuoteFields" hidden>
+      <label class="setlab" for="intakeAmount">Quote amount ($)</label>
+      <input class="big-input" id="intakeAmount" type="text" inputmode="decimal" />
+      <label class="setlab" for="intakeQuoteDate">Quote date</label>
+      <input class="big-input" id="intakeQuoteDate" type="date" />
+      <div class="photo-actions">
+        <label class="filebtn">Snap the paper quote<input id="intakeCam" type="file" accept="image/*" capture="environment" /></label>
+        <label class="filebtn">From gallery<input id="intakeGallery" type="file" accept="image/*" /></label>
+      </div>
+      <img id="intakeThumb" class="intake-thumb" alt="Paper quote" hidden />
+    </div>
+    <p class="save-status" id="intakeStatus" aria-live="polite"></p>
+    <button type="button" class="save-est" id="intakeTextBtn">Save &amp; text</button>
+    <button type="button" class="save-as-new" id="intakeNextBtn">Save &amp; next</button>
+  </div>
+</div>
+
 <div class="panel" id="leadsPanel" hidden>
   <div class="panel-in">
     <div class="panel-top">
       <button type="button" class="panel-back" data-close="leadsPanel">Back</button>
       <h2>Leads</h2>
     </div>
+    <button type="button" class="save-est" id="addLeadsBtn">Add leads</button>
     <input class="search" id="leadSearch" type="search" placeholder="Search leads" />
     <div class="saved-filters" id="leadFilters">
       <button type="button" data-filter="all" class="on">All</button>
       <button type="button" data-filter="due">Due</button>
       <button type="button" data-filter="open">Open</button>
       <button type="button" data-filter="appt">Appointment</button>
+      <button type="button" data-filter="queue">Call queue</button>
     </div>
     <section class="card">
       <h2>Add a lead</h2>
@@ -717,6 +777,26 @@
       <input class="search" id="cardLink" type="url" placeholder="https://…" />
       <button type="button" class="save-est" id="paySaveBtn">Save payment settings</button>
       <p class="save-status" id="payStatus" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <h2>Cold-text template</h2>
+      <p class="hint">Used when you Save &amp; text a new lead. Placeholders: {first_name} {address} {my_name}.</p>
+      <label class="setlab" for="coldEn">English</label>
+      <textarea class="paste" id="coldEn"></textarea>
+      <label class="setlab" for="coldEs">Español</label>
+      <textarea class="paste" id="coldEs"></textarea>
+      <button type="button" class="save-est" id="coldSaveBtn">Save cold text</button>
+      <p class="save-status" id="coldStatus" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <h2>Past-quote follow-up</h2>
+      <p class="hint">Used for paper quotes the owner already gave. Placeholders: {first_name} {amount_phrase} {amount} {quote_date} {my_name}. Blank amount or date drops out.</p>
+      <label class="setlab" for="followEn">English</label>
+      <textarea class="paste" id="followEn"></textarea>
+      <label class="setlab" for="followEs">Español</label>
+      <textarea class="paste" id="followEs"></textarea>
+      <button type="button" class="save-est" id="followSaveBtn">Save follow-up text</button>
+      <p class="save-status" id="followStatus" aria-live="polite"></p>
     </section>
     <section class="card">
       <h2>Storm text templates</h2>
