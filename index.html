@@ -344,6 +344,43 @@
       <div id="photoList" class="photo-list"></div>
     </section>
 
+    <section class="approve-box" aria-label="House preview">
+      <h2>House preview</h2>
+      <p class="hint">Photograph each side, then mark where the new gutters and downspouts go. This does not change the price.</p>
+      <div class="side-row" id="houseSideRow">
+        <button type="button" data-side="Front" class="on">Front</button>
+        <button type="button" data-side="Left">Left</button>
+        <button type="button" data-side="Right">Right</button>
+        <button type="button" data-side="Back">Back</button>
+      </div>
+      <label class="filebtn">Take / attach house photo<input id="houseInput" type="file" accept="image/*" capture="environment" /></label>
+      <div class="lang-toggle" id="previewToggle" role="group" aria-label="Before or after">
+        <button type="button" data-view="before">Before</button>
+        <button type="button" data-view="after" class="on">After</button>
+      </div>
+      <div id="houseList" class="house-list"></div>
+    </section>
+
+    <div class="markup-editor" id="markupEditor" hidden>
+      <div class="markup-top">
+        <button type="button" id="markupDoneBtn">Done</button>
+        <b id="markupTitle">Mark gutters</b>
+      </div>
+      <div class="markup-tools" id="markupTools">
+        <button type="button" data-tool="gutter" class="on">GUTTERS</button>
+        <button type="button" data-tool="down">DOWNSPOUTS</button>
+      </div>
+      <div class="markup-stage" id="markupStage">
+        <canvas id="markupCanvas"></canvas>
+      </div>
+      <div class="markup-actions">
+        <button type="button" id="markupUndoBtn">Undo</button>
+        <button type="button" id="markupDelBtn">Delete</button>
+        <button type="button" id="markupDoneBtn2">Finish run</button>
+      </div>
+      <p class="hint" id="markupHint">Tap the start and end of the roof edge. Tap again to go around a corner.</p>
+    </div>
+
     <div id="photoPage" class="photo-page" hidden aria-hidden="true">
       <div class="photo-page-h" id="photoPageHead">JOB PHOTOS</div>
       <div id="photoPageGrid"></div>
@@ -586,5 +623,6 @@
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="app.js"></script>
 <script src="field.js"></script>
+<script src="preview.js"></script>
 </body>
 </html>

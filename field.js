@@ -175,7 +175,7 @@
     if (D.getLoadedId()) keep[D.getLoadedId()] = true;
     return idbAll().then(function (all) {
       return Promise.all(Object.keys(all).map(function (k) {
-        if (keep[k] || String(k).indexOf("draft") === 0) return null;
+        if (keep[k] || String(k).indexOf("draft") === 0 || String(k).indexOf("house:") === 0 && (keep[String(k).slice(6)] || String(k).indexOf("house:draft") === 0)) return null;
         return idbDel(k);
       }));
     });
