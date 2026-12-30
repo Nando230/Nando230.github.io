@@ -373,6 +373,7 @@
 
     <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
+        <button type="button" id="markupCloseBtn" aria-label="Close">Close</button>
         <button type="button" id="markupFineBtn">Fine-tune</button>
         <b id="markupTitle">Front</b>
         <button type="button" id="markupUndoBtn">Undo</button>
@@ -381,12 +382,21 @@
         <canvas id="markupCanvas"></canvas>
         <canvas id="markupLoupe" width="236" height="236" hidden></canvas>
         <p class="markup-hint-overlay" id="markupHintOverlay" hidden>Tap both ends of a gutter.</p>
+        <button type="button" id="markupTrash" hidden aria-label="Delete selected">Delete</button>
       </div>
       <div class="markup-tools" id="markupTools">
         <button type="button" data-tool="gutter" class="on">Gutters</button>
         <button type="button" data-tool="down" id="markupDownBtn" hidden>Downspouts</button>
       </div>
-      <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
+      <div class="markup-length" id="markupLength" hidden>
+        <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
+        <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
+        <button type="button" id="markupGroundReset">Reset to ground</button>
+      </div>
+      <div class="markup-bottom">
+        <button type="button" class="markup-delete" id="markupDeleteBtn" disabled>Delete</button>
+        <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
+      </div>
       <div class="markup-fine" id="markupFine" hidden>
         <div class="side-row" id="houseSideRow">
           <button type="button" data-side="Front" class="on">Front</button>
@@ -414,11 +424,6 @@
           <button type="button" data-nudge="down" aria-label="Nudge down">▼</button>
           <button type="button" data-nudge="right" aria-label="Nudge right">▶</button>
         </div>
-        <div class="markup-length" id="markupLength" hidden>
-          <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
-          <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
-          <button type="button" id="markupGroundReset">Reset to ground</button>
-        </div>
         <div class="markup-sliders" id="markupSliders" hidden>
           <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
           <label id="markupTiltWrap">Tilt <input id="markupTilt" type="range" min="-100" max="100" value="0" /></label>
@@ -432,6 +437,7 @@
       <div class="customer-stage" id="customerStage">
         <canvas id="customerCanvas"></canvas>
         <img class="customer-logo" src="img/logo.png" alt="" />
+        <button type="button" id="customerCloseBtn" aria-label="Close">Close</button>
         <p class="customer-note" id="customerNote" hidden></p>
       </div>
       <div class="customer-bar">
@@ -640,7 +646,10 @@
       <label class="setlab" for="aiUrl">API URL</label>
       <input class="search" id="aiUrl" type="url" placeholder="https://…" autocomplete="off" />
       <label class="setlab" for="aiCode">Access code</label>
-      <input class="search" id="aiCode" type="password" placeholder="Access code" autocomplete="off" />
+      <div class="ai-code-row">
+        <input class="search" id="aiCode" type="text" placeholder="Access code" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button type="button" id="aiCodeEye" aria-pressed="false">Hide</button>
+      </div>
       <button type="button" class="save-est" id="aiTestBtn">Test connection</button>
       <p class="save-status" id="aiStatus" aria-live="polite"></p>
     </section>

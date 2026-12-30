@@ -188,6 +188,11 @@ if ("serviceWorker" in navigator) {
   function writeJson(key, value) {
     window.localStorage.setItem(key, JSON.stringify(value));
   }
+  function cleanAiCode(value) {
+    return String(value || "")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[\s"'“”‘’`]/g, "");
+  }
   function loadSettings() {
     var s = Object.assign({}, SETTINGS_DEFAULTS, readJson(SETTINGS_KEY, {}));
     s.defaultDisc = clamp(Number(s.defaultDisc) || 0, 0, MAX_DISC);
@@ -200,7 +205,7 @@ if ("serviceWorker" in navigator) {
     s.zelleTo = String(s.zelleTo || "");
     s.cardLink = String(s.cardLink || "");
     s.aiUrl = String(s.aiUrl || "");
-    s.aiCode = String(s.aiCode || "");
+    s.aiCode = cleanAiCode(s.aiCode);
     s.formulaOpen = !!s.formulaOpen;
     return s;
   }
@@ -1724,7 +1729,8 @@ if ("serviceWorker" in navigator) {
   }
   function saveAiSettings() {
     settings.aiUrl = String(($("aiUrl") && $("aiUrl").value) || "").trim();
-    settings.aiCode = String(($("aiCode") && $("aiCode").value) || "").trim();
+    settings.aiCode = cleanAiCode(($("aiCode") && $("aiCode").value) || "");
+    if ($("aiCode")) $("aiCode").value = settings.aiCode;
     saveSettings();
     if (window.DeluxPreview && window.DeluxPreview.refreshAi) window.DeluxPreview.refreshAi();
   }
@@ -1742,12 +1748,30 @@ if ("serviceWorker" in navigator) {
     status.textContent = "Checking…";
     fetch(base + "/api/health", { method: "GET" }).then(function (res) {
       return res.json().then(function (body) {
-        if (res.ok && body && body.ok) status.textContent = "Connected.";
-        else status.textContent = "The AI render service did not answer correctly.";
+        if (!(res.ok && body && body.ok)) {
+          status.textContent = "The server answered, but it is not ready.";
+          return null;
+        }
+        return fetch(base + "/api/render", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-delux-code": settings.aiCode },
+          body: "{}"
+        });
       });
+    }).then(function (res) {
+      if (!res) return;
+      if (res.status === 401) status.textContent = "Server reached, but the access code was not accepted.";
+      else status.textContent = "Connected. The access code was accepted.";
     }).catch(function () {
       status.textContent = navigator.onLine === false ? "No connection. Try again when the phone is online." : "Could not reach the AI render service.";
     });
+  });
+  if ($("aiCodeEye")) $("aiCodeEye").addEventListener("click", function () {
+    var input = $("aiCode");
+    var hide = input.type === "text";
+    input.type = hide ? "password" : "text";
+    $("aiCodeEye").textContent = hide ? "Show" : "Hide";
+    $("aiCodeEye").setAttribute("aria-pressed", String(hide));
   });
   $("settingsBtn").addEventListener("click", fillAiSettings);
   function applyFormulaOpen() {

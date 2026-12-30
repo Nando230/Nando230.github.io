@@ -631,9 +631,13 @@
   .house-card button{min-height:48px;border-radius:12px;font-weight:800}
   .house-mark{border:none;background:var(--navy);color:#fff}
   .house-del{border:2px solid var(--line);background:var(--card);color:#d40000}
+  .ai-code-row{display:flex;gap:8px;align-items:center}
+  .ai-code-row input{flex:1}
+  .ai-code-row button{min-height:44px;min-width:64px;border:2px solid var(--line);border-radius:12px;background:var(--card);font-weight:800}
   .markup-editor{position:fixed;inset:0;z-index:50;background:#0b141d;color:#fff;display:flex;flex-direction:column;
-    padding:calc(6px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));overflow:hidden}
+    padding:calc(6px + env(safe-area-inset-top,0px)) 8px calc(8px + env(safe-area-inset-bottom,0px));overflow:hidden;touch-action:none}
   html.standalone .markup-editor{padding-top:max(54px,calc(env(safe-area-inset-top,0px) + 12px))}
+  .markup-editor{padding-top:max(12px,calc(env(safe-area-inset-top,0px) + 8px))}
   .markup-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
   .markup-top b{flex:1;text-align:center}
   .markup-top button,.markup-actions button,.markup-tools button{min-height:48px;border-radius:12px;font-weight:800;border:none}
@@ -643,7 +647,13 @@
   .markup-tools button{background:#1d3042;color:#fff;min-height:56px;font-size:18px;letter-spacing:.02em}
   .markup-tools button.on{background:var(--accent)}
   .markup-tools button[hidden]{display:none}
-  .markup-done{width:100%;min-height:58px;margin-top:8px;border:none;border-radius:14px;background:#fff;color:#0f2233;font-size:20px;font-weight:800}
+  .markup-bottom{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}
+  .markup-delete{min-height:58px;border:none;border-radius:14px;background:#d40000;color:#fff;font-size:18px;font-weight:800}
+  .markup-delete:disabled{opacity:.4}
+  .markup-done{width:100%;min-height:58px;border:none;border-radius:14px;background:#fff;color:#0f2233;font-size:20px;font-weight:800}
+  #markupTrash{position:absolute;z-index:4;min-width:72px;min-height:48px;border:none;border-radius:12px;background:#d40000;color:#fff;font-weight:800;font-size:16px}
+  #markupTrash[hidden]{display:none}
+  #customerCloseBtn{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:10px;z-index:2;min-width:72px;min-height:48px;border:none;border-radius:12px;background:#fff;color:#0f2233;font-weight:800}
   .markup-hint-overlay{position:absolute;left:12px;right:12px;bottom:12px;margin:0;padding:10px 12px;border-radius:12px;background:rgba(8,16,24,.78);color:#fff;font-weight:800;text-align:center}
   .markup-fine{margin-top:8px;max-height:42vh;overflow:auto}
   .markup-fine[hidden]{display:none}
