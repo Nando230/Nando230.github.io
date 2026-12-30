@@ -52,14 +52,20 @@
 
   <button type="button" class="newcust" id="newCustBtn">New customer</button>
   <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
+  <button type="button" class="callbacks-btn" id="jobsBtn">Jobs<span class="badge" id="jobsBadge">0</span></button>
+  <button type="button" class="due-strip job-strip" id="jobStrip" hidden>
+    Today's and tomorrow's jobs
+    <small id="jobStripSub">Tap to open the calendar</small>
+  </button>
   <button type="button" class="morebtn tools-toggle" id="toolsBtn" aria-expanded="false" aria-controls="toolsDrawer">More tools</button>
   <div id="toolsDrawer" hidden>
     <div class="navrow">
       <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
+      <button type="button" id="jobsNavBtn">Jobs<span class="badge" id="jobsNavBadge">0</span></button>
       <button type="button" id="statsBtn">Stats</button>
-      <button type="button" id="settingsBtn">Settings</button>
     </div>
-    <div class="navrow navrow-2">
+    <div class="navrow">
+      <button type="button" id="settingsBtn">Settings</button>
       <button type="button" id="stormBtn">Storm texts</button>
       <button type="button" id="mapBtn">Lead map</button>
     </div>
@@ -355,6 +361,31 @@
       <p class="save-status" id="signStatus" aria-live="polite"></p>
     </section>
 
+    <section class="approve-box schedule-box" id="scheduleCard" aria-label="Schedule job">
+      <h2>Schedule job</h2>
+      <p class="hint" id="scheduleHint">If they want the job, set the day and time. It goes on the Jobs calendar. The customer estimate stays unchanged.</p>
+      <div class="cust-grid">
+        <div><label for="jobDate">Job date</label><input id="jobDate" type="date" /></div>
+        <div><label for="jobTime">Start time</label><input id="jobTime" type="time" value="08:00" /></div>
+        <div><label for="jobDuration">Estimated duration</label>
+          <select class="search" id="jobDuration">
+            <option value="240">Half day</option>
+            <option value="480" selected>1 day</option>
+            <option value="960">2 days</option>
+            <option value="1440">3 days</option>
+          </select>
+        </div>
+        <div><label for="jobCrew">Crew or notes</label><input id="jobCrew" type="text" placeholder="Optional" /></div>
+      </div>
+      <button type="button" class="save-est" id="saveScheduleBtn">Save schedule</button>
+      <div class="job-actions" id="scheduleActions" hidden>
+        <button type="button" id="jobIcsBtn">Add to my calendar</button>
+        <a id="jobGoogleBtn" href="#" target="_blank" rel="noopener">Google Calendar</a>
+        <a id="jobConfirmBtn" href="#">Text customer confirmation</a>
+      </div>
+      <p class="save-status" id="scheduleStatus" aria-live="polite"></p>
+    </section>
+
     <section class="approve-box" aria-label="Job photos">
       <h2>Photos</h2>
       <p class="hint">Take or attach problem-area photos. They stay on this phone and can go on PDF page 2.</p>
@@ -490,7 +521,7 @@
 
   <section class="card" id="savedCard" aria-label="Saved estimates and callbacks">
     <h2>Saved / Callbacks</h2>
-    <p class="hint">Unsold quotes expire after 30 days. Sold jobs stay in sales history. Open callbacks first, newest on top.</p>
+    <p class="hint">Unsold quotes expire after 30 days. Sold, scheduled, and completed jobs stay. Open callbacks first, newest on top.</p>
     <input class="search" id="savedSearch" type="search" placeholder="Search name, phone, address" />
     <div class="saved-filters" id="savedFilters" role="group" aria-label="Filter saved estimates">
       <button type="button" data-filter="all" class="on" aria-pressed="true">All</button>
@@ -596,6 +627,53 @@
       <p class="save-status" id="leadStatus" aria-live="polite"></p>
     </section>
     <div id="leadList"></div>
+  </div>
+</div>
+
+<div class="panel" id="jobsPanel" hidden>
+  <div class="panel-in">
+    <div class="panel-top">
+      <button type="button" class="panel-back" data-close="jobsPanel">Back</button>
+      <h2>Jobs</h2>
+    </div>
+    <div class="job-cal-nav">
+      <button type="button" id="jobPrevMonth" aria-label="Previous month">‹</button>
+      <b id="jobMonthLabel">Month</b>
+      <button type="button" id="jobNextMonth" aria-label="Next month">›</button>
+    </div>
+    <div class="job-cal" id="jobCal" aria-label="Job calendar"></div>
+    <button type="button" class="save-est" id="shareCalBtn">Share calendar</button>
+    <p class="save-status" id="shareCalStatus" aria-live="polite"></p>
+    <div id="shareCalLinks" hidden></div>
+    <h2 class="job-up-h">Upcoming</h2>
+    <div id="jobUpcoming"></div>
+    <div class="schedule-box" id="jobEditCard" hidden>
+      <h2 id="jobEditTitle">Schedule</h2>
+      <div class="cust-grid">
+        <div><label for="editJobDate">Job date</label><input id="editJobDate" type="date" /></div>
+        <div><label for="editJobTime">Start time</label><input id="editJobTime" type="time" value="08:00" /></div>
+        <div class="full"><label for="editJobDuration">Estimated duration</label>
+          <select class="search" id="editJobDuration">
+            <option value="240">Half day</option>
+            <option value="480" selected>1 day</option>
+            <option value="960">2 days</option>
+            <option value="1440">3 days</option>
+          </select>
+        </div>
+        <div class="full"><label for="editJobCrew">Crew or notes</label><input id="editJobCrew" type="text" /></div>
+      </div>
+      <button type="button" class="save-est" id="editJobSaveBtn">Save schedule</button>
+      <button type="button" class="save-as-new" id="editJobCancelBtn">Close</button>
+    </div>
+    <div class="modal-back" id="jobDoneModal" hidden>
+      <div class="modal" role="dialog" aria-modal="true" aria-labelledby="jobDoneText">
+        <p id="jobDoneText">Job completed. Text the 90% balance?</p>
+        <div class="row">
+          <button type="button" class="no" id="jobDoneNo">Not now</button>
+          <a class="yes" id="jobDoneYes" href="#">Text balance</a>
+        </div>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -730,5 +808,6 @@
 <script src="app.js"></script>
 <script src="field.js"></script>
 <script src="preview.js"></script>
+<script src="jobs.js"></script>
 </body>
 </html>
