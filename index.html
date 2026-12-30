@@ -119,6 +119,55 @@
   .seg.stories{grid-template-columns:1fr 1fr}
   .seg.stories button{font-size:24px;min-height:62px}
 
+  /* measure by runs (roller workflow) */
+  .seg.mode{grid-template-columns:1fr 1fr;margin-bottom:6px}
+  .seg.mode button{min-height:70px;font-size:25px}
+  .seg.mode button.runs-pick{border-color:var(--accent);background:var(--accent-soft)}
+  .seg.mode button.runs-pick small{color:var(--accent)}
+  .seg.mode button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .seg.mode button.on small{color:#ffe3cf}
+  .runs-summary{background:var(--navy);color:#fff;border-radius:14px;
+    padding:14px 16px;margin:12px 0 12px;text-align:center}
+  @media (prefers-color-scheme:dark){.runs-summary{background:var(--chip)}}
+  .runs-summary .big{font-family:"Barlow Condensed",sans-serif;font-size:34px;font-weight:700;
+    line-height:1.08;font-variant-numeric:tabular-nums}
+  .runs-summary .sub{color:#bcd0de;font-size:14px;font-weight:600;margin-top:3px}
+  @media (prefers-color-scheme:dark){.runs-summary .sub{color:var(--muted)}}
+  .run-add{display:flex;gap:10px;align-items:stretch}
+  .run-add .val{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;
+    background:var(--chip);border-radius:14px;min-height:72px;padding:0 8px;min-width:0}
+  .run-add input{width:120px;min-width:0;border:none;background:transparent;text-align:center;
+    font-family:"Barlow Condensed",sans-serif;font-size:46px;font-weight:700;
+    font-variant-numeric:tabular-nums;padding:4px 0;-moz-appearance:textfield;appearance:textfield}
+  .run-add input::-webkit-outer-spin-button,.run-add input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  .run-add .unit{color:var(--muted);font-weight:700;font-size:17px}
+  .run-add .addbtn{flex:0 0 auto;min-height:72px;border:none;border-radius:14px;
+    background:var(--accent);color:#fff;font-size:20px;font-weight:800;padding:10px 18px;
+    touch-action:manipulation;white-space:nowrap}
+  .run-status{color:var(--accent);font-weight:700;font-size:15px;min-height:22px;margin:8px 2px 0}
+  .walk-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px}
+  .walk-btns button{min-height:64px;border-radius:14px;font-size:18px;font-weight:800;
+    touch-action:manipulation;padding:8px 6px;line-height:1.15}
+  .corner-here{border:2px solid var(--accent);background:var(--accent-soft);color:var(--ink)}
+  .drop-here{border:none;background:var(--navy);color:#fff}
+  @media (prefers-color-scheme:dark){.drop-here{background:var(--chip);color:var(--ink)}}
+  .runs-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+  .runs-empty{grid-column:1/-1;color:var(--muted);font-size:15px;text-align:center;
+    border:1.5px dashed var(--line);border-radius:12px;padding:16px 12px}
+  .run-chip{display:flex;align-items:stretch;border:1.5px solid var(--line);border-radius:12px;
+    overflow:hidden;background:var(--card);min-width:0}
+  .run-chip.editing{border-color:var(--accent);background:var(--accent-soft)}
+  .run-chip .main{flex:1;min-width:0;border:none;background:transparent;text-align:left;
+    min-height:56px;padding:8px 2px 8px 12px;font-weight:700;font-size:16px;
+    font-variant-numeric:tabular-nums;touch-action:manipulation;white-space:nowrap}
+  .run-chip .main small{display:block;color:var(--muted);font-weight:600;font-size:12.5px}
+  .run-chip .del{flex:0 0 42px;border:none;background:transparent;color:var(--muted);
+    font-size:22px;font-weight:700;touch-action:manipulation}
+  .runs-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .runs-actions button{min-height:54px;border-radius:12px;border:2px solid var(--line);
+    background:var(--card);font-weight:700;font-size:16px;touch-action:manipulation}
+  .runs-actions button:disabled{opacity:.45}
+
   /* toggle rows */
   .toggle{display:flex;align-items:center;gap:12px;width:100%;text-align:left;
     background:none;border:none;padding:12px 0;border-top:1px dashed var(--line);min-height:60px}
@@ -388,17 +437,46 @@
 
   <section class="card" aria-label="Measurements">
     <h2>Measure the house</h2>
-    <p class="hint">Tap a size, or hold &minus; / + .</p>
+    <p class="hint">Rolling the house? Use <b>By runs</b> &mdash; one tap per wall, no paper sketch.</p>
 
+    <div class="seg mode" id="modeSeg" role="group" aria-label="How are you measuring">
+      <button type="button" data-mode="total" aria-pressed="true">Total feet<small>I know the total</small></button>
+      <button type="button" data-mode="runs" class="runs-pick" aria-pressed="false">By runs<small>roll each wall, tap it in</small></button>
+    </div>
+
+    <div id="totalMode">
     <div class="field">
       <label for="gutter">Gutter feet</label>
       <p class="note">Round up to nearest 5.</p>
       <div class="stepper">
         <button type="button" id="gMinus" aria-label="Subtract 10 gutter feet">&minus;</button>
-        <div class="val"><input id="gutter" type="number" inputmode="numeric" min="0" max="999" step="5" value="200" aria-label="Gutter feet" /><span class="unit">ft</span></div>
+        <div class="val"><input id="gutter" type="number" inputmode="decimal" min="0" max="999" step="5" value="200" aria-label="Gutter feet" /><span class="unit">ft</span></div>
         <button type="button" id="gPlus" aria-label="Add 10 gutter feet">+</button>
       </div>
       <div class="chips" id="gChips" aria-label="Common gutter lengths"></div>
+    </div>
+    </div>
+
+    <div id="runsMode" hidden>
+      <div class="runs-summary" aria-live="polite">
+        <div class="big" id="runsSummary">0 runs = 0 ft gutter</div>
+        <div class="sub" id="runsSummarySub">Roll wall 1 corner to corner, type the feet, tap Add run.</div>
+      </div>
+      <div class="run-add">
+        <div class="val"><input id="runInput" type="number" inputmode="decimal" min="0" max="300" step="any" enterkeyhint="go" placeholder="0" aria-label="Feet for this run" /><span class="unit">ft</span></div>
+        <button type="button" class="addbtn" id="addRunBtn">+ Add run</button>
+      </div>
+      <p class="run-status" id="runStatus" aria-live="polite"></p>
+      <div class="walk-btns">
+        <button type="button" class="corner-here" id="cornerHereBtn">+ Corner</button>
+        <button type="button" class="drop-here" id="dropHereBtn">+ Downspout here</button>
+      </div>
+      <div class="runs-list" id="runsList" aria-label="Measured runs"></div>
+      <div class="runs-actions">
+        <button type="button" id="undoRunBtn">Undo last run</button>
+        <button type="button" id="clearRunsBtn">Clear all runs</button>
+      </div>
+      <p class="note" style="color:var(--muted);font-size:14px;margin:10px 0 0">Tap a run to fix it. Tap <b>+ Corner</b> at each corner and <b>+ Downspout here</b> where a drop goes. Price updates as you walk.</p>
     </div>
 
     <div class="field">
@@ -633,7 +711,7 @@
   <section class="card" aria-label="Measuring reminders">
     <h2>At the house</h2>
     <ul class="rules">
-      <li>Sketch the roofline like the owner, write each run&rsquo;s feet on it, circle where drops go. Add <b>1 extra foot for each corner</b> for extra material/corner pieces when you total the gutter feet for pricing &mdash; internal only, it does <b>not</b> go on the customer&rsquo;s estimate sheet (the sheet shows measured feet only).</li>
+      <li>Use <b>By runs</b>: roll each wall corner to corner, tap the feet in, tap <b>+ Corner</b> at each corner and <b>+ Downspout here</b> where a drop goes &mdash; no paper sketch. Add <b>1 extra foot for each corner</b> for extra material/corner pieces when you total the gutter feet for pricing &mdash; internal only, it does <b>not</b> go on the customer&rsquo;s estimate sheet (the sheet shows measured feet only).</li>
       <li>A drop roughly every <b>30&ndash;40 ft</b> of gutter, at corners and low spots &mdash; away from walkways, AC, and pool equipment.</li>
       <li>Each downspout is <b>11 ft</b>. Two-story: each drop needs <b>two connections</b> because it&rsquo;s higher, so it counts as two downspouts &mdash; <b>22 ft per drop</b>.</li>
       <li>Write <b>both</b> the drop count and downspout feet on your sheet so nobody has to guess.</li>
@@ -665,11 +743,29 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
   var RATE = 7, DROP_FT = 11, MAX_DISC = 7;
   var DEFAULTS = { gutter:200, corners:4, drops:5, stories:1, disc:5, diff:false, small:false,
                    screenOn:false, lanaiL:12, lanaiW:16, screenRate:8,
-                   override:false, overrideAmt:0 };
+                   override:false, overrideAmt:0, mode:"total" };
   var state = Object.assign({}, DEFAULTS, { hideCut:false });
+  /* Measure-by-runs: each wall he rolls is one run, and runs only sum
+     to gutter feet. Corners are NOT one-per-run (the sketch house has
+     10 runs but 7 corners) — he taps + Corner as he walks, and the
+     corners stepper stays manual. */
+  var runs = [], editingRun = -1, runsBackup = null, runsTouched = false;
 
   var $ = function(id){ return document.getElementById(id); };
   var money = function(n){ return "$" + Math.round(n).toLocaleString("en-US"); };
+  var fmtFt = function(n){ return String(Math.round(n*100)/100); };
+  function runsSum(){
+    var s = 0;
+    for (var i=0;i<runs.length;i++) s += runs[i];
+    return Math.round(s*100)/100;
+  }
+  function syncFromRuns(){
+    /* Exact sum shows in the runs summary; the gutter feet used for
+       pricing and the sheet round to the nearest whole foot (the owner
+       writes a clean number — 231 measured stays 231, no padding).
+       Corners stay manual — never auto from runs. */
+    state.gutter = Math.round(runsSum());
+  }
   var round10 = function(n){ return Math.round(n/10)*10; };
   var clamp = function(n,lo,hi){ return Math.min(hi, Math.max(lo, n)); };
 
@@ -770,6 +866,8 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
     tblCells=tbl.querySelectorAll("td button");
     tblCells.forEach(function(b){
       b.addEventListener("click",function(){
+        state.mode="total"; runs=[]; editingRun=-1; runsBackup=null;
+        $("runInput").value="";
         state.gutter=+b.dataset.g; state.drops=+b.dataset.d;
         state.corners=4; state.stories=1; render();
         window.scrollTo({top:0,behavior:"smooth"});
@@ -802,8 +900,110 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
     $(inputId).addEventListener("blur",function(){ render(); });
   }
   bindStepper("gutter","gMinus","gPlus","gutter",10,0,999);
-  bindStepper("corners","cMinus","cPlus","corners",1,0,20);
+  function setCorners(v){ state.corners = clamp(Math.round(v), 0, 20); }
+  bindHold("cMinus",function(){ setCorners(state.corners-1); render(); });
+  bindHold("cPlus",function(){ setCorners(state.corners+1); render(); });
+  $("corners").addEventListener("input",function(e){
+    var v=parseFloat(e.target.value);
+    setCorners(isNaN(v)?0:v);
+    render(true);
+  });
+  $("corners").addEventListener("blur",function(){ render(); });
   bindStepper("drops","dMinus","dPlus","drops",1,0,20);
+
+  /* --- measure by runs --- */
+  function setMode(m){
+    if (state.mode===m) return;
+    if (m==="runs"){
+      if (!runs.length){
+        /* fresh walk: start at zero so he counts drops as he goes;
+           backed up so an accidental tap back restores the old quote */
+        runsBackup = { gutter:state.gutter, corners:state.corners, drops:state.drops };
+        runsTouched = false;
+        state.gutter=0; state.corners=0; state.drops=0;
+      }
+      state.mode="runs";
+      render();
+      $("runInput").focus();
+    } else {
+      if (!runs.length && runsBackup && !runsTouched){
+        state.gutter=runsBackup.gutter; state.corners=runsBackup.corners; state.drops=runsBackup.drops;
+      } else if (runs.length){
+        syncFromRuns();
+      }
+      state.mode="total"; editingRun=-1;
+      render();
+    }
+  }
+  document.querySelectorAll("#modeSeg button").forEach(function(b){
+    b.addEventListener("click",function(){ setMode(b.dataset.mode); });
+  });
+  function runStatus(msg){ $("runStatus").textContent = msg || ""; }
+  function addRun(){
+    var v = parseFloat($("runInput").value);
+    if (isNaN(v) || v<=0 || v>300){
+      runStatus("Type the feet for this wall first.");
+      $("runInput").focus();
+      return;
+    }
+    v = Math.round(v*100)/100;
+    if (editingRun>=0 && editingRun<runs.length) runs[editingRun]=v;
+    else runs.push(v);
+    editingRun=-1; runsTouched=true;
+    $("runInput").value=""; runStatus("");
+    render();
+    $("runInput").focus(); /* ready for the next wall */
+  }
+  $("addRunBtn").addEventListener("click",addRun);
+  $("runInput").addEventListener("keydown",function(e){
+    if (e.key==="Enter"){ e.preventDefault(); addRun(); }
+  });
+  $("runInput").addEventListener("input",function(){ runStatus(""); });
+  $("cornerHereBtn").addEventListener("click",function(){
+    state.corners = clamp(state.corners+1, 0, 20);
+    runsTouched = true;
+    render();
+    $("runInput").focus();
+  });
+  $("dropHereBtn").addEventListener("click",function(){
+    state.drops = clamp(state.drops+1, 0, 20);
+    runsTouched = true;
+    render();
+    $("runInput").focus();
+  });
+  $("runsList").addEventListener("click",function(e){
+    var btn = e.target.closest ? e.target.closest("button[data-act]") : null;
+    if (!btn) return;
+    var i = +btn.dataset.i;
+    if (btn.dataset.act==="del"){
+      runs.splice(i,1);
+      if (editingRun===i){ editingRun=-1; $("runInput").value=""; }
+      else if (editingRun>i) editingRun--;
+      runsTouched=true; runStatus("");
+      render();
+    } else {
+      editingRun=i;
+      $("runInput").value=runs[i];
+      runStatus("Fixing run "+(i+1)+" — tap Save run.");
+      render();
+      $("runInput").focus();
+      $("runInput").select();
+    }
+  });
+  $("undoRunBtn").addEventListener("click",function(){
+    if (!runs.length) return;
+    runs.pop();
+    if (editingRun>=runs.length){ editingRun=-1; $("runInput").value=""; }
+    runsTouched=true; runStatus("");
+    render();
+    $("runInput").focus();
+  });
+  $("clearRunsBtn").addEventListener("click",function(){
+    runs=[]; editingRun=-1; runsTouched=true;
+    $("runInput").value=""; runStatus("");
+    render();
+    $("runInput").focus();
+  });
 
   document.querySelectorAll("#storySeg button").forEach(function(b){
     b.addEventListener("click",function(){ state.stories=+b.dataset.v; render(); });
@@ -868,7 +1068,11 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
   });
 
   function newCustomer(){
-    state=Object.assign({}, DEFAULTS, { hideCut:state.hideCut });
+    var keepMode = state.mode;
+    state=Object.assign({}, DEFAULTS, { hideCut:state.hideCut, mode:keepMode });
+    runs=[]; editingRun=-1; runsBackup=null; runsTouched=false;
+    $("runInput").value=""; runStatus("");
+    if (keepMode==="runs"){ state.gutter=0; state.corners=0; state.drops=0; }
     cust.name=""; cust.phone=""; cust.addr=""; cust.city=""; cust.color="White";
     var d=new Date();
     cust.date=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -991,7 +1195,7 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
     $("shAddr").textContent = addr || "\u00a0";
     var bullets=[
       '6\u2033 Seamless Metal Gutters',
-      state.gutter + " Linear Feet", /* measured feet only - corner extra material is internal, never on the sheet */
+      fmtFt(state.gutter) + " Linear Feet", /* measured feet only (sum of runs in runs mode) - corner extra material is internal, never on the sheet */
       state.drops + " Downspouts (3x4)" + (state.stories===2 ? ",\u00a0two\u2011story" : ""),
       "Color: " + (cust.color.trim() || "White")
     ];
@@ -1186,7 +1390,42 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
 
   /* --- render --- */
   function render(keepFocus){
+    if (state.mode==="runs") syncFromRuns();
     var c=calc();
+
+    /* measure-by-runs UI */
+    document.querySelectorAll("#modeSeg button").forEach(function(b){
+      var on=b.dataset.mode===state.mode;
+      b.classList.toggle("on",on);
+      b.setAttribute("aria-pressed",String(on));
+    });
+    $("totalMode").hidden = state.mode!=="total";
+    $("runsMode").hidden = state.mode!=="runs";
+    if (state.mode==="runs"){
+      $("runsSummary").textContent =
+        runs.length + (runs.length===1 ? " run" : " runs") + " = " + fmtFt(runsSum()) +
+        " ft gutter \u00b7 " + state.corners + (state.corners===1 ? " corner" : " corners") +
+        " \u00b7 " + state.drops + (state.drops===1 ? " downspout" : " downspouts");
+      $("runsSummarySub").textContent = !runs.length
+        ? "Roll wall 1 corner to corner, type the feet, tap Add run."
+        : (runsSum() !== state.gutter
+            ? "Quote + sheet use " + state.gutter + " ft (nearest whole foot). Next wall: roll it, type the feet, tap Add run."
+            : "Next wall: roll it, type the feet, tap Add run.");
+      $("addRunBtn").textContent = editingRun>=0 ? "Save run "+(editingRun+1) : "+ Add run";
+      $("cornerHereBtn").textContent = "+ Corner" +
+        (state.corners ? " \u00b7 " + state.corners : "");
+      $("dropHereBtn").textContent = "+ Downspout here" +
+        (state.drops ? " \u00b7 " + state.drops : "");
+      $("undoRunBtn").disabled = !runs.length;
+      $("clearRunsBtn").disabled = !runs.length;
+      $("runsList").innerHTML = runs.length ? runs.map(function(v,i){
+        return '<div class="run-chip'+(i===editingRun?" editing":"")+'">' +
+          '<button type="button" class="main" data-act="edit" data-i="'+i+'" aria-label="Edit run '+(i+1)+', '+fmtFt(v)+' feet">' +
+          "Run "+(i+1)+" \u2014 "+fmtFt(v)+" ft<small>tap to fix</small></button>" +
+          '<button type="button" class="del" data-act="del" data-i="'+i+'" aria-label="Delete run '+(i+1)+'">\u00d7</button></div>';
+      }).join("")
+      : '<div class="runs-empty">No runs yet &mdash; your walls will list here as you roll them.</div>';
+    }
     if(!keepFocus || document.activeElement!==$("gutter")) $("gutter").value=state.gutter;
     if(!keepFocus || document.activeElement!==$("corners")) $("corners").value=state.corners;
     if(!keepFocus || document.activeElement!==$("drops")) $("drops").value=state.drops;
@@ -1217,7 +1456,9 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
       b.setAttribute("aria-pressed", String(on));
     });
 
-    $("cornerNote").textContent = "+1 ft each, in the price only \u2014 sheet shows "+state.gutter+" Linear Feet.";
+    $("cornerNote").textContent = state.mode==="runs"
+      ? "Tap + Corner as you walk. +1 ft each, in the price only \u2014 sheet shows "+fmtFt(state.gutter)+" Linear Feet."
+      : "+1 ft each, in the price only \u2014 sheet shows "+fmtFt(state.gutter)+" Linear Feet.";
     $("dropNote").textContent = state.stories===2
       ? state.drops+" drops × 2 connections × 11 ft = "+c.downFt+" ft of downspout"
       : state.drops+" drops × 11 ft = "+c.downFt+" ft of downspout";
@@ -1250,11 +1491,11 @@ if(window.navigator.standalone||window.matchMedia("(display-mode: standalone)").
     });
 
     $("eq").innerHTML = (state.corners>0
-        ? "<b>"+state.gutter+" ft</b> + <b>"+state.corners+(state.corners===1?" corner":" corners")+
-          "</b> extra material (internal, not on sheet) = <b>"+c.effGutter+" ft</b> gutter for pricing + "
-        : "<b>"+state.gutter+" ft</b> gutter + ") +
+        ? "<b>"+fmtFt(state.gutter)+" ft</b> + <b>"+state.corners+(state.corners===1?" corner":" corners")+
+          "</b> extra material (internal, not on sheet) = <b>"+fmtFt(c.effGutter)+" ft</b> gutter for pricing + "
+        : "<b>"+fmtFt(state.gutter)+" ft</b> gutter + ") +
       "<b>"+state.drops+" drops × "+(state.stories===2 ? "2 × 11 ft" : "11 ft")+"</b> = <b>"+
-      c.totalFt+" combined ft</b> × $7" + (state.diff ? " + 10% difficulty" : "") +
+      fmtFt(c.totalFt)+" combined ft</b> × $7" + (state.diff ? " + 10% difficulty" : "") +
       (c.tela>0 ? "<br>" + (state.override
         ? "lanai screen (tela) <b>"+money(c.tela)+"</b> — owner's number"
         : "lanai <b>"+state.lanaiL+" × "+state.lanaiW+" ft</b> = <b>"+c.sqft+" sq ft</b> × $"+
