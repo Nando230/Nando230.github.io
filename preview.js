@@ -27,7 +27,7 @@
   var raf = 0;
   var sliderUndo = false;
   var TAP_SLOP = 12;
-  var HANDLE_PX = 22;
+  var HANDLE_PX = 14;
 
   var COLORS = {
     white: "#f3f3f1", bronze: "#6d4c35", black: "#1c1c1c",
@@ -104,6 +104,7 @@
   function migratePhoto(photo) {
     if (!photo) return photo;
     if (photo.groundY == null) photo.groundY = 0.9;
+    if (!photo.lightDir) photo.lightDir = "auto";
     var src = Array.isArray(photo.markup) ? photo.markup : [];
     var next = [];
     src.forEach(function (item) {
@@ -179,24 +180,145 @@
     });
   }
 
+  var sampleCanvas = null;
+  var sampleCtx = null;
+  var grainCanvas = null;
+  var drawPhoto = null;
+  var sampleNoise = 0.06;
+
   function cacheBaseImage() {
-    if (!img) { baseCanvas = null; return; }
+    if (!img) { baseCanvas = null; sampleCanvas = null; return; }
     baseCanvas = document.createElement("canvas");
     baseCanvas.width = img.width;
     baseCanvas.height = img.height;
     baseCanvas.getContext("2d").drawImage(img, 0, 0);
+    prepareSample(baseCanvas);
   }
 
-  function gutterThick(w, h, item) {
+  function prepareSample(source) {
+    var scale = Math.min(1, 360 / source.width);
+    sampleCanvas = document.createElement("canvas");
+    sampleCanvas.width = Math.max(1, Math.round(source.width * scale));
+    sampleCanvas.height = Math.max(1, Math.round(source.height * scale));
+    sampleCtx = sampleCanvas.getContext("2d", { willReadFrequently: true });
+    sampleCtx.drawImage(source, 0, 0, sampleCanvas.width, sampleCanvas.height);
+    sampleNoise = measureNoise();
+  }
+
+  function sampleAt(nx, ny) {
+    if (!sampleCtx || !sampleCanvas) return { r: 150, g: 150, b: 150, lum: 0.55 };
+    var x = Math.max(0, Math.min(sampleCanvas.width - 1, Math.round(nx * (sampleCanvas.width - 1))));
+    var y = Math.max(0, Math.min(sampleCanvas.height - 1, Math.round(ny * (sampleCanvas.height - 1))));
+    var d = sampleCtx.getImageData(x, y, 1, 1).data;
+    return { r: d[0], g: d[1], b: d[2], lum: (0.3 * d[0] + 0.59 * d[1] + 0.11 * d[2]) / 255 };
+  }
+
+  function sampleAround(nx, ny) {
+    var pts = [[0, 0.01], [0.016, 0.02], [-0.016, 0.02], [0, 0.034], [0.01, 0.028], [-0.01, 0.028]];
+    var acc = { r: 0, g: 0, b: 0, lum: 0 };
+    pts.forEach(function (p) {
+      var s = sampleAt(nx + p[0], ny + p[1]);
+      acc.r += s.r; acc.g += s.g; acc.b += s.b; acc.lum += s.lum;
+    });
+    return { r: acc.r / pts.length, g: acc.g / pts.length, b: acc.b / pts.length, lum: acc.lum / pts.length };
+  }
+
+  function estimateLight() {
+    if (!sampleCtx) return "top";
+    var left = 0, right = 0, n = 0;
+    for (var y = 0.34; y < 0.7; y += 0.05) {
+      left += sampleAt(0.22, y).lum;
+      right += sampleAt(0.78, y).lum;
+      n++;
+    }
+    var dl = left / n, dr = right / n;
+    if (dl > dr + 0.045) return "left";
+    if (dr > dl + 0.045) return "right";
+    return "top";
+  }
+
+  function lightVector(photo) {
+    var dir = (photo && photo.lightDir) || "auto";
+    if (dir === "auto") dir = (photo && photo._autoLight) || estimateLight();
+    if (dir === "left") return { x: -0.86, y: -0.32, name: "left" };
+    if (dir === "right") return { x: 0.86, y: -0.32, name: "right" };
+    return { x: 0.04, y: -1, name: "top" };
+  }
+
+  function tonePaint(hex, sample) {
+    var paint = parseHex(hex);
+    var paintLum = (0.3 * paint.r + 0.59 * paint.g + 0.11 * paint.b) / 255;
+    var bright = paintLum > 0.72;
+    var shade = bright ? (0.84 + sample.lum * 0.14) : (0.64 + sample.lum * 0.38);
+    var mix = bright ? 0.035 : 0.07;
+    var warm = (sample.r - sample.b) * 0.04;
+    return {
+      r: Math.max(16, Math.min(248, Math.round(paint.r * shade * (1 - mix) + sample.r * mix + warm))),
+      g: Math.max(16, Math.min(248, Math.round(paint.g * shade * (1 - mix) + sample.g * mix))),
+      b: Math.max(16, Math.min(248, Math.round(paint.b * shade * (1 - mix) + sample.b * mix - warm * 0.4)))
+    };
+  }
+
+  function storyCount(photo, roofY) {
+    var quoted = D.getState() && +D.getState().stories === 2 ? 2 : 1;
+    var span = (photo && photo.groundY != null ? photo.groundY : 0.9) - roofY;
+    if (span >= 0.5) return 2;
+    if (span >= 0.38 && quoted === 2) return 2;
+    return 1;
+  }
+
+  function autoFacePx(photo, item, w, h) {
+    var roofY = 0.35;
+    if (item && item.type === "gutter" && item.points && item.points.length) {
+      roofY = (item.points[0].y + item.points[item.points.length - 1].y) / 2;
+    } else if (item && item.topY != null) {
+      roofY = item.topY;
+    }
+    var ground = photo && photo.groundY != null ? photo.groundY : 0.9;
+    var wall = Math.max(0.16, ground - roofY) * h;
+    var stories = storyCount(photo, roofY);
+    var physical = wall / (9.4 * stories) * 0.58;
+    var floor = h * 0.0205;
+    var cap = h * 0.027;
+    return Math.max(floor, Math.min(cap, physical));
+  }
+
+  function gutterThick(w, h, item, photo) {
     var size = (item && item.size) || 1;
-    return Math.max(11, Math.min(w, h) * 0.034) * size;
+    return autoFacePx(photo || drawPhoto || currentPhoto(), item, w, h) * size;
   }
-  function contrastEdge(color) {
-    var lum = 0.3 * color.r + 0.59 * color.g + 0.11 * color.b;
-    return lum > 150 ? "rgba(35,32,28,.72)" : "rgba(255,255,255,.28)";
+  function downWidth(w, h, item, photo) {
+    return Math.max(h * 0.0092, gutterThick(w, h, item, photo) * 0.46);
   }
-  function downWidth(w, h, item) {
-    return Math.max(6, gutterThick(w, h, item) * 0.52);
+
+  function measureNoise() {
+    if (!sampleCtx) return 0.06;
+    var acc = 0, n = 0;
+    for (var i = 0; i < 36; i++) {
+      var x = 0.18 + (i % 6) * 0.11;
+      var y = 0.4 + Math.floor(i / 6) * 0.07;
+      var a = sampleAt(x, y);
+      var b = sampleAt(Math.min(0.99, x + 0.006), y);
+      acc += Math.abs(a.lum - b.lum);
+      n++;
+    }
+    return Math.max(0.03, Math.min(0.12, (acc / n) * 2.4));
+  }
+
+  function ensureGrain() {
+    if (grainCanvas) return grainCanvas;
+    grainCanvas = document.createElement("canvas");
+    grainCanvas.width = 96;
+    grainCanvas.height = 96;
+    var g = grainCanvas.getContext("2d");
+    var data = g.createImageData(96, 96);
+    for (var i = 0; i < data.data.length; i += 4) {
+      var n = 108 + Math.random() * 40;
+      data.data[i] = data.data[i + 1] = data.data[i + 2] = n;
+      data.data[i + 3] = 255;
+    }
+    g.putImageData(data, 0, 0);
+    return grainCanvas;
   }
 
   function runNormal(a, b, flip) {
@@ -218,7 +340,7 @@
       total += len;
     }
     var tilt = (item && item.tilt) || 0;
-    var base = gutterThick(w, h, item);
+    var base = gutterThick(w, h, item, drawPhoto);
     var out = [];
     var walked = 0;
     for (var s = 1; s < pts.length; s++) {
@@ -233,7 +355,7 @@
           x: a.x + (b.x - a.x) * t,
           y: a.y + (b.y - a.y) * t,
           nx: n.x, ny: n.y, tx: n.tx, ty: n.ty,
-          thick: Math.max(6, thick)
+          thick: Math.max(8, thick)
         });
       }
       walked += segs[s - 1];
@@ -276,242 +398,226 @@
     ctx.stroke();
   }
 
-  function drawEndCap(ctx, st, color, outward) {
-    var back = edgePoint(st, -0.2);
-    var front = edgePoint(st, 0.86);
-    var hw = st.thick * 0.16;
+  function drawEndCap(ctx, st, metal, light, outward) {
+    var back = edgePoint(st, -0.02);
+    var shoulder = edgePoint(st, 0.28);
+    var belly = edgePoint(st, 0.62);
+    var front = edgePoint(st, 1.02);
+    var hw = Math.max(1.4, st.thick * 0.16);
     var ox = st.tx * hw * outward;
     var oy = st.ty * hw * outward;
+    var lit = (outward < 0 && light.name === "left") || (outward > 0 && light.name === "right") || light.name === "top";
     ctx.beginPath();
-    ctx.moveTo(back.x - ox, back.y - oy);
-    ctx.lineTo(back.x + ox * 0.2, back.y + oy * 0.2);
-    ctx.lineTo(front.x + ox * 0.2, front.y + oy * 0.2);
-    ctx.lineTo(front.x - ox, front.y - oy);
+    ctx.moveTo(back.x, back.y);
+    ctx.lineTo(back.x + ox, back.y + oy);
+    ctx.lineTo(shoulder.x + ox * 1.05, shoulder.y + oy * 1.05);
+    ctx.quadraticCurveTo(belly.x + ox * 1.25, belly.y + oy * 1.25, front.x + ox * 0.7, front.y + oy * 0.7);
+    ctx.lineTo(front.x, front.y);
+    ctx.quadraticCurveTo(belly.x - ox * 0.15, belly.y - oy * 0.15, back.x, back.y);
     ctx.closePath();
     var g = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
-    g.addColorStop(0, cssRgb(shadeRgb(color, -30)));
-    g.addColorStop(0.45, cssRgb(shadeRgb(color, 18)));
-    g.addColorStop(1, cssRgb(shadeRgb(color, -40)));
+    g.addColorStop(0, cssRgb(shadeRgb(metal, -16)));
+    g.addColorStop(0.35, cssRgb(shadeRgb(metal, lit ? 10 : -4)));
+    g.addColorStop(0.68, cssRgb(shadeRgb(metal, lit ? 18 : 4)));
+    g.addColorStop(1, cssRgb(shadeRgb(metal, -22)));
     ctx.fillStyle = g;
     ctx.fill();
-    ctx.strokeStyle = cssRgb(shadeRgb(color, -55), 0.7);
-    ctx.lineWidth = Math.max(1, st.thick * 0.06);
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, -40), 0.38);
+    ctx.lineWidth = Math.max(0.7, st.thick * 0.035);
     ctx.stroke();
   }
 
-  function drawHangers(ctx, stations, color) {
-    if (stations.length < 2) return;
-    var dist = 0;
-    var nextAt = stations[0].thick * 2.4;
-    var spacing = Math.max(28, stations[0].thick * 3.1);
-    ctx.fillStyle = cssRgb(shadeRgb(color, -70), 0.85);
-    for (var i = 1; i < stations.length; i++) {
-      var a = stations[i - 1], b = stations[i];
-      var seg = hypot(b.x - a.x, b.y - a.y);
-      while (dist + seg >= nextAt) {
-        var t = (nextAt - dist) / (seg || 1);
-        var st = {
-          x: a.x + (b.x - a.x) * t,
-          y: a.y + (b.y - a.y) * t,
-          nx: a.nx, ny: a.ny, thick: a.thick
-        };
-        var p1 = edgePoint(st, -0.22);
-        var p2 = edgePoint(st, 0.08);
-        ctx.save();
-        ctx.translate(p1.x, p1.y);
-        ctx.rotate(Math.atan2(st.ny, st.nx));
-        ctx.fillRect(-st.thick * 0.07, 0, st.thick * 0.14, hypot(p2.x - p1.x, p2.y - p1.y));
-        ctx.restore();
-        nextAt += spacing;
-      }
-      dist += seg;
-    }
-  }
-
-  function drawGutter(ctx, item, w, h, color, selectedOn) {
+  function drawGutter(ctx, item, photo, w, h, color, selectedOn) {
     var stations = stationsFor(item.points, w, h, item);
     if (stations.length < 2) return;
-    var rgb = parseHex(color);
     var mid = stations[Math.floor(stations.length / 2)];
-    var back = edgePoint(mid, -0.2);
-    var front = edgePoint(mid, 0.88);
+    var sample = sampleAround(mid.x / w, Math.min(0.96, mid.y / h));
+    var metal = tonePaint(color, sample);
+    var light = lightVector(photo);
+    var back = edgePoint(mid, 0.02);
+    var front = edgePoint(mid, 1.0);
+    var shadeA = 0.26 + (1 - sample.lum) * 0.16;
 
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.5)";
-    ctx.shadowBlur = mid.thick * 0.7;
-    ctx.shadowOffsetX = mid.nx * mid.thick * 0.42;
-    ctx.shadowOffsetY = mid.ny * mid.thick * 0.42;
-    traceBand(ctx, stations, -0.16, 0.84);
-    ctx.fillStyle = "rgba(20,16,12,.55)";
+    ctx.shadowColor = "rgba(16,14,12," + shadeA + ")";
+    ctx.shadowBlur = mid.thick * 0.72;
+    ctx.shadowOffsetX = -light.x * mid.thick * 0.16;
+    ctx.shadowOffsetY = mid.thick * 0.48;
+    traceBand(ctx, stations, 0.22, 1.04);
+    ctx.fillStyle = "rgba(22,18,14,.40)";
     ctx.fill();
     ctx.restore();
 
-    traceBand(ctx, stations, -0.24, 0.92);
-    ctx.fillStyle = contrastEdge(rgb);
-    ctx.fill();
-
     var body = ctx.createLinearGradient(back.x, back.y, front.x, front.y);
-    body.addColorStop(0, cssRgb(shadeRgb(rgb, -55)));
-    body.addColorStop(0.1, cssRgb(shadeRgb(rgb, -10)));
-    body.addColorStop(0.22, cssRgb(shadeRgb(rgb, 32)));
-    body.addColorStop(0.4, cssRgb(rgb));
-    body.addColorStop(0.55, cssRgb(shadeRgb(rgb, 26)));
-    body.addColorStop(0.7, cssRgb(shadeRgb(rgb, 8)));
-    body.addColorStop(0.84, cssRgb(shadeRgb(rgb, -18)));
-    body.addColorStop(1, cssRgb(shadeRgb(rgb, -48)));
-    traceBand(ctx, stations, -0.18, 0.86);
+    var topLit = light.name === "top" ? 6 : 0;
+    body.addColorStop(0, cssRgb(shadeRgb(metal, -34)));
+    body.addColorStop(0.07, cssRgb(shadeRgb(metal, -14 + topLit)));
+    body.addColorStop(0.2, cssRgb(shadeRgb(metal, 8 + topLit)));
+    body.addColorStop(0.36, cssRgb(shadeRgb(metal, -4)));
+    body.addColorStop(0.5, cssRgb(shadeRgb(metal, -24)));
+    body.addColorStop(0.64, cssRgb(shadeRgb(metal, light.name === "top" ? 30 : 16)));
+    body.addColorStop(0.76, cssRgb(shadeRgb(metal, 14)));
+    body.addColorStop(0.9, cssRgb(shadeRgb(metal, -8)));
+    body.addColorStop(1, cssRgb(shadeRgb(metal, -36)));
+    traceBand(ctx, stations, -0.01, 1.02);
     ctx.fillStyle = body;
     ctx.fill();
 
-    ctx.lineCap = "round";
+    if (light.name !== "top") {
+      var a = stations[0], b = stations[stations.length - 1];
+      var side = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+      var leftLit = light.name === "left";
+      side.addColorStop(0, leftLit ? "rgba(255,255,255,.16)" : "rgba(20,16,12,.16)");
+      side.addColorStop(1, leftLit ? "rgba(20,16,12,.16)" : "rgba(255,255,255,.16)");
+      traceBand(ctx, stations, 0, 1);
+      ctx.fillStyle = side;
+      ctx.fill();
+    }
+
+    ctx.lineCap = "butt";
     ctx.lineJoin = "round";
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, 62), 0.95);
-    ctx.lineWidth = Math.max(1.4, mid.thick * 0.1);
-    strokeAlong(ctx, stations, -0.12);
+    ctx.strokeStyle = "rgba(28,24,20,.42)";
+    ctx.lineWidth = Math.max(0.8, mid.thick * 0.055);
+    strokeAlong(ctx, stations, 0.0);
 
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, -40), 0.35);
-    ctx.lineWidth = Math.max(1.6, mid.thick * 0.14);
-    strokeAlong(ctx, stations, 0.08);
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, light.name === "top" ? 26 : 12), 0.55);
+    ctx.lineWidth = Math.max(0.7, mid.thick * 0.06);
+    strokeAlong(ctx, stations, 0.16);
 
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, 50), 0.75);
-    ctx.lineWidth = Math.max(1.6, mid.thick * 0.13);
-    strokeAlong(ctx, stations, 0.3);
+    ctx.strokeStyle = "rgba(30,26,22,.22)";
+    ctx.lineWidth = Math.max(0.8, mid.thick * 0.09);
+    strokeAlong(ctx, stations, 0.5);
 
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, -42), 0.55);
-    ctx.lineWidth = Math.max(1.4, mid.thick * 0.1);
-    strokeAlong(ctx, stations, 0.48);
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, 28), 0.62);
+    ctx.lineWidth = Math.max(0.8, mid.thick * 0.07);
+    strokeAlong(ctx, stations, 0.7);
 
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, 55), 0.85);
-    ctx.lineWidth = Math.max(1.5, mid.thick * 0.12);
-    strokeAlong(ctx, stations, 0.64);
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, -34), 0.45);
+    ctx.lineWidth = Math.max(0.7, mid.thick * 0.045);
+    strokeAlong(ctx, stations, 0.98);
 
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, -55), 0.75);
-    ctx.lineWidth = Math.max(1.3, mid.thick * 0.09);
-    strokeAlong(ctx, stations, 0.82);
-
-    drawHangers(ctx, stations, rgb);
-    drawEndCap(ctx, stations[0], rgb, -1);
-    drawEndCap(ctx, stations[stations.length - 1], rgb, 1);
+    drawEndCap(ctx, stations[0], metal, light, -1);
+    drawEndCap(ctx, stations[stations.length - 1], metal, light, 1);
 
     if (selectedOn) {
       ctx.save();
       ctx.strokeStyle = "rgba(232,93,4,.95)";
-      ctx.lineWidth = Math.max(2, mid.thick * 0.1);
+      ctx.lineWidth = Math.max(1.5, mid.thick * 0.08);
       ctx.setLineDash([7, 5]);
-      traceBand(ctx, stations, -0.28, 0.96);
+      traceBand(ctx, stations, -0.1, 1.1);
       ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
     }
   }
 
-  function drawDown(ctx, item, w, h, color, selectedOn) {
-    var rgb = parseHex(color);
-    var dw = downWidth(w, h, item);
+  function pipeGradient(ctx, metal, light, x0, dw) {
+    var fromLeft = light.name !== "right";
+    var g = ctx.createLinearGradient(x0 - dw / 2, 0, x0 + dw / 2, 0);
+    if (light.name === "top") {
+      g.addColorStop(0, cssRgb(shadeRgb(metal, -18)));
+      g.addColorStop(0.28, cssRgb(shadeRgb(metal, 8)));
+      g.addColorStop(0.55, cssRgb(shadeRgb(metal, 16)));
+      g.addColorStop(0.78, cssRgb(shadeRgb(metal, 2)));
+      g.addColorStop(1, cssRgb(shadeRgb(metal, -22)));
+    } else if (fromLeft) {
+      g.addColorStop(0, cssRgb(shadeRgb(metal, 18)));
+      g.addColorStop(0.22, cssRgb(shadeRgb(metal, 10)));
+      g.addColorStop(0.55, cssRgb(metal));
+      g.addColorStop(0.82, cssRgb(shadeRgb(metal, -12)));
+      g.addColorStop(1, cssRgb(shadeRgb(metal, -26)));
+    } else {
+      g.addColorStop(0, cssRgb(shadeRgb(metal, -26)));
+      g.addColorStop(0.2, cssRgb(shadeRgb(metal, -12)));
+      g.addColorStop(0.5, cssRgb(metal));
+      g.addColorStop(0.78, cssRgb(shadeRgb(metal, 12)));
+      g.addColorStop(1, cssRgb(shadeRgb(metal, 18)));
+    }
+    return g;
+  }
+
+  function drawDown(ctx, item, photo, w, h, color, selectedOn) {
+    var botN = item.botY == null ? (photo.groundY == null ? 0.9 : photo.groundY) : item.botY;
+    var sample = sampleAround(item.x, (item.topY + botN) / 2);
+    var metal = tonePaint(color, sample);
+    var light = lightVector(photo);
+    var dw = downWidth(w, h, item, photo);
+    var face = gutterThick(w, h, item, photo);
     var x = item.x * w;
     var top = item.topY * h;
-    var bot = (item.botY == null ? 0.9 : item.botY) * h;
-    if (bot < top + dw * 1.4) bot = top + dw * 1.4;
+    var bot = botN * h;
+    if (bot < top + dw * 3) bot = top + dw * 3;
     var dir = item.flip ? -1 : 1;
-    var elbow = dw * 1.15;
-    var pipeTop = top + elbow * 0.72;
-    var pipeBot = bot - elbow * 0.55;
+    var px = x + dir * dw * 0.38;
+    var outletTop = top + face * 0.72;
+    var outletBot = outletTop + dw * 0.48;
+    var pipeTop = outletBot + dw * 0.95;
+    var elbowBot = bot - dw * 0.08;
+    var pipeBot = elbowBot - dw * 0.92;
     var kick = dw * 1.55;
 
     ctx.save();
-    ctx.shadowColor = "rgba(0,0,0,.4)";
-    ctx.shadowBlur = dw * 0.5;
-    ctx.shadowOffsetX = dir * dw * 0.2;
-    ctx.shadowOffsetY = dw * 0.14;
-    ctx.fillStyle = contrastEdge(rgb);
-    ctx.fillRect(x - dw * 0.58, top - dw * 0.28, dw * 1.16, dw * 0.62);
-    ctx.fillRect(x + dir * dw * 0.18 - dw * 0.58, pipeTop, dw * 1.16, Math.max(4, pipeBot - pipeTop));
+    ctx.shadowColor = "rgba(14,12,10," + (0.28 + (1 - sample.lum) * 0.12) + ")";
+    ctx.shadowBlur = dw * 0.85;
+    ctx.shadowOffsetX = -light.x * dw * 0.42;
+    ctx.shadowOffsetY = dw * 0.1;
+    ctx.fillStyle = "rgba(18,16,14,.28)";
+    ctx.fillRect(px - dw * 0.52, pipeTop, dw * 1.04, Math.max(4, pipeBot - pipeTop));
     ctx.restore();
 
-    var outletG = ctx.createLinearGradient(x - dw * 0.5, top, x + dw * 0.5, top);
-    outletG.addColorStop(0, cssRgb(shadeRgb(rgb, -40)));
-    outletG.addColorStop(0.5, cssRgb(shadeRgb(rgb, 20)));
-    outletG.addColorStop(1, cssRgb(shadeRgb(rgb, -35)));
-    ctx.fillStyle = outletG;
-    ctx.fillRect(x - dw * 0.48, top - dw * 0.22, dw * 0.96, dw * 0.5);
-    ctx.strokeStyle = cssRgb(shadeRgb(rgb, -55), 0.7);
-    ctx.lineWidth = 1;
-    ctx.strokeRect(x - dw * 0.48, top - dw * 0.22, dw * 0.96, dw * 0.5);
-
-    function pipeGradient(x0) {
-      var g = ctx.createLinearGradient(x0 - dw / 2, 0, x0 + dw / 2, 0);
-      g.addColorStop(0, cssRgb(shadeRgb(rgb, -46)));
-      g.addColorStop(0.18, cssRgb(shadeRgb(rgb, 18)));
-      g.addColorStop(0.38, cssRgb(rgb));
-      g.addColorStop(0.55, cssRgb(shadeRgb(rgb, 26)));
-      g.addColorStop(0.78, cssRgb(shadeRgb(rgb, -6)));
-      g.addColorStop(1, cssRgb(shadeRgb(rgb, -50)));
-      return g;
-    }
+    ctx.fillStyle = pipeGradient(ctx, metal, light, x, dw * 0.78);
+    ctx.fillRect(x - dw * 0.36, outletTop, dw * 0.72, outletBot - outletTop);
+    ctx.fillStyle = "rgba(20,16,12,.28)";
+    ctx.fillRect(x - dw * 0.36, outletTop, dw * 0.72, Math.max(1, dw * 0.08));
 
     ctx.beginPath();
-    ctx.moveTo(x, top + dw * 0.18);
-    ctx.quadraticCurveTo(x, pipeTop - dw * 0.1, x + dir * dw * 0.18, pipeTop);
-    ctx.strokeStyle = pipeGradient(x);
-    ctx.lineWidth = dw;
-    ctx.lineCap = "butt";
-    ctx.stroke();
-
-    var px = x + dir * dw * 0.18;
-    ctx.fillStyle = pipeGradient(px);
-    ctx.fillRect(px - dw / 2, pipeTop, dw, Math.max(4, pipeBot - pipeTop));
-    ctx.strokeStyle = contrastEdge(rgb);
-    ctx.lineWidth = Math.max(1, dw * 0.08);
-    ctx.strokeRect(px - dw / 2, pipeTop, dw, Math.max(4, pipeBot - pipeTop));
-
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(px - dw / 2, pipeTop, dw, Math.max(4, pipeBot - pipeTop));
-    ctx.clip();
-    for (var r = 1; r <= 4; r++) {
-      var rx = px - dw / 2 + (dw * r) / 5;
-      ctx.strokeStyle = r % 2 ? "rgba(255,255,255,.28)" : "rgba(0,0,0,.2)";
-      ctx.lineWidth = Math.max(0.8, dw * 0.06);
-      ctx.beginPath();
-      ctx.moveTo(rx, pipeTop);
-      ctx.lineTo(rx, pipeBot);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    ctx.beginPath();
-    ctx.moveTo(px, pipeBot);
-    ctx.quadraticCurveTo(px, bot, px + dir * kick * 0.35, bot + dw * 0.05);
-    ctx.lineTo(px + dir * kick, bot + dw * 0.22);
-    ctx.strokeStyle = pipeGradient(px);
-    ctx.lineWidth = dw;
-    ctx.lineCap = "round";
-    ctx.stroke();
-
-    ctx.fillStyle = cssRgb(shadeRgb(rgb, -18));
-    ctx.beginPath();
-    ctx.ellipse(px + dir * kick, bot + dw * 0.22, dw * 0.42, dw * 0.28, 0, 0, Math.PI * 2);
+    ctx.moveTo(x - dw * 0.34, outletBot - dw * 0.04);
+    ctx.lineTo(x + dw * 0.34, outletBot - dw * 0.04);
+    ctx.lineTo(px + dw * 0.46, pipeTop);
+    ctx.lineTo(px - dw * 0.46, pipeTop);
+    ctx.closePath();
+    ctx.fillStyle = pipeGradient(ctx, metal, light, (x + px) / 2, dw);
     ctx.fill();
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, -28), 0.35);
+    ctx.lineWidth = Math.max(0.6, dw * 0.04);
+    ctx.stroke();
+
+    ctx.fillStyle = pipeGradient(ctx, metal, light, px, dw);
+    ctx.fillRect(px - dw / 2, pipeTop - 0.4, dw, Math.max(4, pipeBot - pipeTop + 0.8));
+
+    var hi = light.name === "right" ? px + dw * 0.22 : px - dw * 0.22;
+    ctx.strokeStyle = cssRgb(shadeRgb(metal, 24), 0.35);
+    ctx.lineWidth = Math.max(0.6, dw * 0.08);
+    ctx.beginPath();
+    ctx.moveTo(hi, pipeTop + 1);
+    ctx.lineTo(hi, pipeBot - 1);
+    ctx.stroke();
+
+    ctx.fillStyle = pipeGradient(ctx, metal, light, px, dw);
+    ctx.fillRect(px - dw / 2, pipeBot - dw * 0.08, dw, dw * 0.98);
+    var kickX = dir > 0 ? px - dw * 0.08 : px - kick + dw * 0.08;
+    ctx.fillRect(kickX, elbowBot - dw * 0.78, kick, dw * 0.78);
+    ctx.fillStyle = cssRgb(shadeRgb(metal, -30), 0.7);
+    var mouth = dir > 0 ? px + kick - dw * 0.16 : px - kick;
+    ctx.fillRect(mouth, elbowBot - dw * 0.7, dw * 0.14, dw * 0.62);
 
     var straps = Math.max(2, Math.round((pipeBot - pipeTop) / Math.max(36, h * 0.11)));
     for (var s = 1; s <= straps; s++) {
       var sy = pipeTop + (pipeBot - pipeTop) * (s / (straps + 1));
-      ctx.fillStyle = cssRgb(shadeRgb(rgb, -38));
-      ctx.fillRect(px - dw * 0.72, sy - dw * 0.12, dw * 1.44, dw * 0.24);
-      ctx.fillStyle = cssRgb(shadeRgb(rgb, 30), 0.7);
-      ctx.fillRect(px - dw * 0.72, sy - dw * 0.12, dw * 1.44, dw * 0.07);
-      ctx.fillStyle = "#3a3a3a";
-      ctx.beginPath();
-      ctx.arc(px - dw * 0.58, sy, Math.max(1.1, dw * 0.08), 0, Math.PI * 2);
-      ctx.arc(px + dw * 0.58, sy, Math.max(1.1, dw * 0.08), 0, Math.PI * 2);
-      ctx.fill();
+      var sh = Math.max(1.3, dw * 0.16);
+      ctx.fillStyle = "rgba(16,14,12,.22)";
+      ctx.fillRect(px - dw * 0.7, sy + sh * 0.35, dw * 1.4, sh * 0.55);
+      ctx.fillStyle = cssRgb(shadeRgb(metal, -14), 0.92);
+      ctx.fillRect(px - dw * 0.66, sy - sh / 2, dw * 1.32, sh);
+      ctx.fillStyle = cssRgb(shadeRgb(metal, 16), 0.45);
+      ctx.fillRect(px - dw * 0.66, sy - sh / 2, dw * 1.32, Math.max(0.6, sh * 0.28));
     }
 
     if (selectedOn) {
       ctx.strokeStyle = "rgba(232,93,4,.95)";
       ctx.lineWidth = 2;
       ctx.setLineDash([6, 4]);
-      ctx.strokeRect(px - dw * 0.9, top - dw * 0.4, dw * 1.8 + kick, bot - top + dw * 0.9);
+      ctx.strokeRect(Math.min(x, px, kickX) - dw * 0.4, top, Math.abs(px - x) + kick + dw * 1.3, bot - top + dw * 0.3);
       ctx.setLineDash([]);
     }
   }
@@ -533,21 +639,39 @@
       item.points.forEach(function (p) { handle(p.x * w, p.y * h); });
     } else if (item.type === "down") {
       handle(item.x * w, item.topY * h);
-      handle(item.x * w + (item.flip ? -1 : 1) * downWidth(w, h, item) * 0.18, (item.botY == null ? photo.groundY : item.botY) * h);
+      handle(item.x * w + (item.flip ? -1 : 1) * downWidth(w, h, item, photo) * 0.42, (item.botY == null ? photo.groundY : item.botY) * h);
     }
   }
 
   function drawMarkup(ctx, photo, w, h, color, opts) {
     opts = opts || {};
+    drawPhoto = photo;
+    if (!photo._autoLight) photo._autoLight = estimateLight();
+    var layer = document.createElement("canvas");
+    layer.width = w;
+    layer.height = h;
+    var lctx = layer.getContext("2d");
     var items = photo.markup || [];
     items.forEach(function (item, idx) {
       var on = !!opts.selection && idx === selected && editIndex >= 0 && houses[editIndex] === photo;
       if (item.type === "gutter" && item.points && item.points.length > 1) {
-        drawGutter(ctx, item, w, h, color, on);
+        drawGutter(lctx, item, photo, w, h, color, on);
       } else if (item.type === "down") {
-        drawDown(ctx, item, w, h, color, on);
+        drawDown(lctx, item, photo, w, h, color, on);
       }
     });
+    lctx.save();
+    lctx.globalCompositeOperation = "source-atop";
+    lctx.globalAlpha = sampleNoise;
+    var grain = ensureGrain();
+    for (var gy = 0; gy < h; gy += grain.height) {
+      for (var gx = 0; gx < w; gx += grain.width) lctx.drawImage(grain, gx, gy);
+    }
+    lctx.restore();
+    ctx.save();
+    ctx.filter = "blur(0.35px)";
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
     if (opts.selection && pending) {
       ctx.beginPath();
       ctx.arc(pending.x * w, pending.y * h, Math.max(6, Math.min(w, h) * 0.012), 0, Math.PI * 2);
@@ -570,7 +694,10 @@
         canvas.height = image.height;
         var ctx = canvas.getContext("2d");
         ctx.drawImage(image, 0, 0);
-        if (marked) drawMarkup(ctx, photo, canvas.width, canvas.height, gutterColor(), { selection: false });
+        if (marked) {
+          prepareSample(canvas);
+          drawMarkup(ctx, photo, canvas.width, canvas.height, gutterColor(), { selection: false });
+        }
         resolve(canvas);
       };
       image.src = photo.dataUrl;
@@ -733,21 +860,26 @@
 
   function hitItem(pt) {
     var photo = currentPhoto();
+    pt = pointWithScreen(pt);
     var items = photo.markup || [];
     var best = -1, bestD = 1e9;
     for (var i = items.length - 1; i >= 0; i--) {
       var item = items[i];
       if (item.type === "down") {
         var bot = item.botY == null ? photo.groundY : item.botY;
-        var dx = Math.abs(pt.x - item.x);
-        if (dx < 0.04 && pt.y >= item.topY - 0.03 && pt.y <= bot + 0.04) {
-          var d = dx;
-          if (d < bestD) { bestD = d; best = i; }
+        var pipeX = item.x + (item.flip ? -1 : 1) * 0.008;
+        var dHit = Math.min(
+          screenDist(pt, item.x, Math.max(item.topY, Math.min(bot, pt.y))),
+          screenDist(pt, pipeX, Math.max(item.topY, Math.min(bot, pt.y)))
+        );
+        if (pt.y >= item.topY - 0.03 && pt.y <= bot + 0.035 && dHit < 22 && dHit < bestD) {
+          bestD = dHit;
+          best = i;
         }
       } else if (item.points) {
         for (var s = 1; s < item.points.length; s++) {
           var ds = distToSeg(pt, item.points[s - 1], item.points[s]);
-          if (ds < 0.035 && ds < bestD) { bestD = ds; best = i; }
+          if (ds < 0.04 && ds < bestD) { bestD = ds; best = i; }
         }
       }
     }
@@ -822,6 +954,12 @@
     $("markupSnapBtn").classList.toggle("on", snapLevel);
     $("markupSliders").hidden = selected < 0;
     $("markupTiltWrap").hidden = !(item && item.type === "gutter");
+    $("markupNudge").hidden = selected < 0;
+    var lightBtn = $("markupLightBtn");
+    if (lightBtn && currentPhoto()) {
+      var dir = currentPhoto().lightDir || "auto";
+      lightBtn.textContent = "Light: " + dir.charAt(0).toUpperCase() + dir.slice(1);
+    }
     setHint();
   }
 
@@ -985,8 +1123,10 @@
     img = new Image();
     img.onload = function () {
       cacheBaseImage();
+      photo._autoLight = estimateLight();
       fitView();
       drawEditor();
+      updateButtons();
     };
     img.src = photo.dataUrl;
   }
@@ -1070,6 +1210,39 @@
     snapLevel = !snapLevel;
     try { localStorage.setItem(SNAP_KEY, snapLevel ? "1" : "0"); } catch (e) {}
     updateButtons();
+  });
+  $("markupLightBtn").addEventListener("click", function () {
+    var photo = currentPhoto();
+    if (!photo) return;
+    var order = ["auto", "left", "right", "top"];
+    var cur = photo.lightDir || "auto";
+    photo.lightDir = order[(order.indexOf(cur) + 1) % order.length];
+    persistHouses();
+    updateButtons();
+    scheduleDraw();
+  });
+  $("markupNudge").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button[data-nudge]") : null;
+    if (!btn || selected < 0 || !currentPhoto() || !img) return;
+    var canvas = $("markupCanvas");
+    var rect = canvas.getBoundingClientRect();
+    var ratio = canvas.width / rect.width;
+    var step = 2 * ratio / view.scale;
+    var dx = btn.dataset.nudge === "left" ? -step / img.width : btn.dataset.nudge === "right" ? step / img.width : 0;
+    var dy = btn.dataset.nudge === "up" ? -step / img.height : btn.dataset.nudge === "down" ? step / img.height : 0;
+    pushUndo();
+    var item = currentPhoto().markup[selected];
+    if (item.type === "gutter") {
+      item.points = item.points.map(function (p) {
+        return { x: clamp01(p.x + dx), y: clamp01(p.y + dy) };
+      });
+    } else {
+      item.x = clamp01(item.x + dx);
+      item.topY = clamp01(item.topY + dy);
+      item.botY = clamp01((item.botY == null ? currentPhoto().groundY : item.botY) + dy);
+    }
+    persistHouses();
+    scheduleDraw();
   });
   $("markupUndoBtn").addEventListener("click", function () {
     if (pending) { pending = null; updateButtons(); scheduleDraw(); return; }
@@ -1172,20 +1345,17 @@
       hit: hitItem(pt),
       orig: snapshot()
     };
-    if (handle) {
+    if (handle && tool === "select") {
       gesture.kind = "handle";
       pushUndo();
     } else if (groundHandle) {
       gesture.kind = "ground";
       pushUndo();
-    } else if (tool === "select" && gesture.hit >= 0) {
+    } else if (gesture.hit >= 0 && tool === "select") {
       gesture.kind = "move";
       selected = gesture.hit;
       syncSliders();
       updateButtons();
-      pushUndo();
-    } else if (selected >= 0 && gesture.hit === selected && tool !== "gutter") {
-      gesture.kind = "move";
       pushUndo();
     }
     if (tool === "down" && gesture.kind === "tap") {
@@ -1241,7 +1411,15 @@
         item.x = clamp01(pt.x);
         item.topY = clamp01(pt.y);
       } else if (item.type === "down" && gesture.handle.kind === "bot") {
-        item.botY = clamp01(Math.max(item.topY + 0.04, pt.y));
+        var startBot = canvasPoint({ clientX: gesture.startX, clientY: gesture.startY });
+        if (Math.abs(pt.x - startBot.x) > Math.abs(pt.y - startBot.y) * 1.15) {
+          var origBot = JSON.parse(gesture.orig).markup[selected];
+          item.x = clamp01(origBot.x + (pt.x - startBot.x));
+          item.topY = clamp01(origBot.topY + (pt.y - startBot.y));
+          item.botY = clamp01((origBot.botY == null ? photo.groundY : origBot.botY) + (pt.y - startBot.y));
+        } else {
+          item.botY = clamp01(Math.max(item.topY + 0.04, pt.y));
+        }
       }
       scheduleDraw();
       return;
@@ -1262,6 +1440,30 @@
       }
       scheduleDraw();
       return;
+    }
+    if (gesture.kind === "tap" && gesture.moved && gesture.hit >= 0) {
+      gesture.kind = "move";
+      selected = gesture.hit;
+      pushUndo();
+    }
+    if (gesture.kind === "move" && selected >= 0 && gesture.moved) {
+      var startMove = canvasPoint({ clientX: gesture.startX, clientY: gesture.startY });
+      var mdx = pt.x - startMove.x, mdy = pt.y - startMove.y;
+      var origMove = JSON.parse(gesture.orig).markup[selected];
+      var curMove = photo.markup[selected];
+      if (origMove && curMove) {
+        if (curMove.type === "gutter") {
+          curMove.points = origMove.points.map(function (p) {
+            return { x: clamp01(p.x + mdx), y: clamp01(p.y + mdy) };
+          });
+        } else {
+          curMove.x = clamp01(origMove.x + mdx);
+          curMove.topY = clamp01(origMove.topY + mdy);
+          curMove.botY = clamp01((origMove.botY == null ? photo.groundY : origMove.botY) + mdy);
+        }
+        scheduleDraw();
+        return;
+      }
     }
     if (gesture.kind === "tap" && gesture.moved && view.scale > 0 && tool === "select") {
       gesture.kind = "pan";

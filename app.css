@@ -628,6 +628,8 @@
   .markup-actions button{background:#1d3042;color:#fff;min-height:44px;font-size:13px;padding:0 4px}
   .markup-actions button:disabled{opacity:.4}
   .markup-actions button.on{background:var(--accent)}
+  .markup-nudge{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+  .markup-nudge button{min-height:42px;border:none;border-radius:10px;background:#1d3042;color:#fff;font-weight:800;font-size:16px}
   .markup-sliders{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
   .markup-sliders label{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:800;color:#d5e4ef}
   .markup-sliders input{flex:1}
