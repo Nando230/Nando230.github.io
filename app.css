@@ -568,6 +568,8 @@
   #signApproveBtn{border:none;background:var(--money);color:#fff}
   .deposit-btn{display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:8px;border-radius:14px;
     background:var(--accent);color:#fff;font-weight:800;text-decoration:none}
+  .photo-pick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+  .photo-pick .filebtn{margin-top:0}
   .photo-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
   .photo-card{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
   .photo-card img{width:100%;height:110px;object-fit:cover;display:block}

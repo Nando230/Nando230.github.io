@@ -432,16 +432,29 @@
     document.querySelectorAll("#previewToggle button").forEach(function (b) { b.classList.toggle("on", b === btn); });
     renderHouseList();
   });
-  $("houseInput").addEventListener("change", function (ev) {
-    var file = ev.target.files && ev.target.files[0];
-    ev.target.value = "";
-    if (!file) return;
-    compressImage(file).then(function (dataUrl) {
-      houses.push({ id: D.uid(), label: side, dataUrl: dataUrl, groundY: 0.9, markup: [], createdAt: Date.now() });
+  function addHouseFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return Promise.resolve();
+    return files.reduce(function (chain, file) {
+      return chain.then(function () {
+        return compressImage(file).then(function (dataUrl) {
+          houses.push({ id: D.uid(), label: side, dataUrl: dataUrl, groundY: 0.9, markup: [], createdAt: Date.now() });
+        });
+      });
+    }, Promise.resolve()).then(function () {
       renderHouseList();
       return persistHouses();
     });
-  });
+  }
+  function bindHouseInput(id) {
+    $(id).addEventListener("change", function (ev) {
+      var files = Array.prototype.slice.call(ev.target.files || []);
+      ev.target.value = "";
+      addHouseFiles(files);
+    });
+  }
+  bindHouseInput("houseInput");
+  bindHouseInput("houseGallery");
   $("houseList").addEventListener("click", function (ev) {
     var edit = ev.target.closest ? ev.target.closest("button[data-house-edit]") : null;
     var del = ev.target.closest ? ev.target.closest("button[data-house-del]") : null;

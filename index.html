@@ -340,7 +340,10 @@
     <section class="approve-box" aria-label="Job photos">
       <h2>Photos</h2>
       <p class="hint">Take or attach problem-area photos. They stay on this phone and can go on PDF page 2.</p>
-      <label class="filebtn">Take / attach photo<input id="photoInput" type="file" accept="image/*" capture="environment" /></label>
+      <div class="photo-pick">
+        <label class="filebtn">Take photo<input id="photoInput" type="file" accept="image/*" capture="environment" /></label>
+        <label class="filebtn">From gallery<input id="photoGallery" type="file" accept="image/*" multiple /></label>
+      </div>
       <div id="photoList" class="photo-list"></div>
     </section>
 
@@ -353,7 +356,10 @@
         <button type="button" data-side="Right">Right</button>
         <button type="button" data-side="Back">Back</button>
       </div>
-      <label class="filebtn">Take / attach house photo<input id="houseInput" type="file" accept="image/*" capture="environment" /></label>
+      <div class="photo-pick">
+        <label class="filebtn">Take photo<input id="houseInput" type="file" accept="image/*" capture="environment" /></label>
+        <label class="filebtn">From gallery<input id="houseGallery" type="file" accept="image/*" multiple /></label>
+      </div>
       <div class="lang-toggle" id="previewToggle" role="group" aria-label="Before or after">
         <button type="button" data-view="before">Before</button>
         <button type="button" data-view="after" class="on">After</button>

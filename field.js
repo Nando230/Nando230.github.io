@@ -225,18 +225,31 @@
     }).catch(function () { page.hidden = true; });
   };
 
-  $("photoInput").addEventListener("change", function (ev) {
-    var file = ev.target.files && ev.target.files[0];
-    ev.target.value = "";
-    if (!file) return;
-    compressImage(file).then(function (dataUrl) {
-      photos.push({ id: D.uid(), caption: "", dataUrl: dataUrl, createdAt: Date.now() });
+  function addPhotoFiles(fileList) {
+    var files = Array.prototype.slice.call(fileList || []);
+    if (!files.length) return Promise.resolve();
+    return files.reduce(function (chain, file) {
+      return chain.then(function () {
+        return compressImage(file).then(function (dataUrl) {
+          photos.push({ id: D.uid(), caption: "", dataUrl: dataUrl, createdAt: Date.now() });
+        });
+      });
+    }, Promise.resolve()).then(function () {
       renderPhotos();
       return persistPhotos();
     }).catch(function () {
       $("signStatus").textContent = "Couldn't read that photo.";
     });
-  });
+  }
+  function bindPhotoInput(id) {
+    $(id).addEventListener("change", function (ev) {
+      var files = Array.prototype.slice.call(ev.target.files || []);
+      ev.target.value = "";
+      addPhotoFiles(files);
+    });
+  }
+  bindPhotoInput("photoInput");
+  bindPhotoInput("photoGallery");
   $("photoList").addEventListener("input", function (ev) {
     var inp = ev.target.closest ? ev.target.closest("input[data-photo-cap]") : null;
     if (!inp) return;
