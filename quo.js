@@ -366,6 +366,10 @@
   window.DeluxQuo = {
     refresh: refreshStatus,
     openText: openText,
+    closeText: function () {
+      if ($("quoSheetText")) $("quoSheetText").hidden = false;
+      closeSheet();
+    },
     openCall: openCall,
     wantsBusiness: wantsBusiness,
     status: function () { return status; }

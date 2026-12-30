@@ -236,9 +236,9 @@
     var when = dayLabel(job.schedule.date, job.lang);
     var at = timeLabel(job.schedule.time, job.lang);
     if (es) {
-      return "Hola " + (name || "") + ", soy Fernando de Delux Seamless Gutters. Su instalación de canaletas está programada para el " + when + " a las " + at + ". Le escribimos antes de llegar. Preguntas: (407) 686-7931.";
+      return "Hola " + (name || "") + ", soy Fernando de Delux Seamless Gutters. Su instalación de canaletas está programada para el " + when + " a las " + at + ". Le escribimos antes de llegar. Puede pagar con tarjeta (sin cargo), Zelle o efectivo, lo que le sea más fácil. Preguntas: (407) 686-7931.";
     }
-    return "Hi " + (name || "there") + ", this is Fernando with Delux Seamless Gutters. Your gutter installation is scheduled for " + when + " at " + at + ". We'll text before we arrive. Questions: (407) 686-7931.";
+    return "Hi " + (name || "there") + ", this is Fernando with Delux Seamless Gutters. Your gutter installation is scheduled for " + when + " at " + at + ". We'll text before we arrive. You can pay by card (no card fees), Zelle, or cash, whatever's easiest. Questions: (407) 686-7931.";
   }
   function reminderText(job) {
     var es = job.lang === "es";
@@ -254,9 +254,9 @@
     var bal = D.cents((job.total || 0) - (job.deposit || 0));
     var name = firstName(job.name);
     if (job.lang === "es") {
-      return "Hola " + (name || "") + ", gracias. El saldo del 90% al terminar es " + money(bal) + ". Delux Seamless Gutters, (407) 686-7931.";
+      return "Hola " + (name || "") + ", gracias. El saldo restante de " + money(bal) + " se paga cuando termine el trabajo. Puede pagar con tarjeta (sin cargo), Zelle o efectivo, lo que le sea más fácil. Delux Seamless Gutters, (407) 686-7931.";
     }
-    return "Hi " + (name || "there") + ", thank you. The 90% balance due when the job is finished is " + money(bal) + ". Delux Seamless Gutters, (407) 686-7931.";
+    return "Hi " + (name || "there") + ", thank you. The remaining balance of " + money(bal) + " is due when the job is finished. You can pay by card (no card fees), Zelle, or cash, whatever's easiest. Delux Seamless Gutters, (407) 686-7931.";
   }
 
   function icsEscape(s) {

@@ -750,3 +750,18 @@
   .dl-row .overflow-menu .dl-pdf{background:var(--navy);color:#fff;border:none}
   #sheetMoreBtn{background:var(--card);color:var(--navy);border:1.5px solid var(--line)}
   .job-actions #scheduleMoreBtn{background:var(--card);color:var(--navy);border:1.5px solid var(--line)}
+  button.price-tap{display:block;width:100%;border:none;background:transparent;color:inherit;padding:0;cursor:pointer}
+  .bar button.price-tap{width:auto;text-align:left}
+  .price-chip{margin:8px auto 0;min-height:40px;padding:6px 12px;border-radius:999px;border:1.5px solid #bcd0de;background:transparent;color:#fff;font-weight:800;font-size:14px}
+  .price-modal h2{margin:0 0 8px;font-size:26px}
+  .price-input{width:100%;min-height:72px;margin:6px 0 10px;border:2px solid var(--line);border-radius:14px;font-size:36px;font-weight:800;text-align:center}
+  .big-input{width:100%;min-height:56px;margin:0 0 10px;border:2px solid var(--line);border-radius:14px;padding:10px 12px;font-size:22px;font-weight:700}
+  .added-today{font-size:22px;font-weight:800;margin:0 0 12px}
+  .queue-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .queue-actions button{min-height:54px;border-radius:12px;font-weight:800;border:1.5px solid var(--line);background:var(--card)}
+  .queue-actions .act-call{grid-column:1 / -1;background:var(--money);color:#fff;border:none}
+  #intakeKindToggle{grid-template-columns:1fr}
+  #intakeKindToggle button{white-space:normal;line-height:1.15}
+  .intake-thumb,.quote-thumb{display:block;width:92px;height:92px;object-fit:cover;border-radius:12px;margin:8px 0;border:1px solid var(--line)}
+  .past-tag{display:inline-block;margin-left:6px;padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn-ink);font-size:13px;font-weight:800}
+  #intakeKindToggle{margin-bottom:10px}

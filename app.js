@@ -68,7 +68,7 @@ if ("serviceWorker" in navigator) {
     gutter: 0, corners: 0, drops: 0, stories: 1, disc: settings.defaultDisc,
     diff: false, small: false, screenOn: false, lanaiL: 12, lanaiW: 16,
     screenRate: 8, override: false, overrideAmt: 0, mode: settings.lastMode || "runs",
-    size: 6
+    size: 6, priceCustom: false, priceCustomAmt: 0
   };
 
   var state = Object.assign({}, DEFAULTS, { hideCut: !!settings.hideCut });
@@ -117,8 +117,11 @@ if ("serviceWorker" in navigator) {
     var downFt = state.drops * dropFtEach;
     var totalFt = effGutter + downFt;
     var base = totalFt * rate;
-    var regular = round10(state.diff ? base * 1.10 : base);
-    var close = round10(regular * (1 - state.disc / 100));
+    var calcRegular = round10(state.diff ? base * 1.10 : base);
+    var regular = state.priceCustom ? cents(Number(state.priceCustomAmt) || 0) : calcRegular;
+    var close = state.priceCustom
+      ? cents(regular * (1 - state.disc / 100))
+      : round10(regular * (1 - state.disc / 100));
     var sqft = state.lanaiL * state.lanaiW;
     var screenCalc = round10(sqft * state.screenRate);
     var tela = state.screenOn ? (state.override ? state.overrideAmt : screenCalc) : 0;
@@ -128,7 +131,7 @@ if ("serviceWorker" in navigator) {
     var balance = cents(grand - deposit);
     return {
       totalFt: totalFt, effGutter: effGutter, downFt: downFt, dropFtEach: dropFtEach,
-      base: round10(base), regular: regular, close: close, rate: rate,
+      base: round10(base), regular: regular, calcRegular: calcRegular, close: close, rate: rate,
       sqft: sqft, screenCalc: screenCalc, tela: tela,
       grand: grand, deposit: deposit, balance: balance, cut: cut,
       perFt: totalFt ? close / totalFt : 0
@@ -142,38 +145,38 @@ if ("serviceWorker" in navigator) {
           return "El total regular de toda la casa es " + money(c.regular) + " por las canaletas, más " +
             money(c.tela) + " por la tela del lanai. Si lo ponemos en el calendario esta semana, puedo dejar las canaletas en " +
             money(c.close) + " — canaletas y tela juntos " + money(c.grand) +
-            ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+            ". Solo 10% de depósito, el resto cuando esté terminado. Puede pagar con tarjeta (sin cargo), Zelle o efectivo.";
         }
         return "Toda la casa queda en " + money(c.regular) + " por las canaletas, más " +
           money(c.tela) + " por la tela del lanai — " + money(c.grand) +
-          " en total. Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+          " en total. Solo 10% de depósito, el resto cuando esté terminado. Puede pagar con tarjeta (sin cargo), Zelle o efectivo.";
       }
       if (state.disc > 0) {
         return "El total regular de toda la casa es " + money(c.regular) +
           ". Si lo ponemos en el calendario esta semana, se lo puedo dejar en " + money(c.close) +
-          ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+          ". Solo 10% de depósito, el resto cuando esté terminado. Puede pagar con tarjeta (sin cargo), Zelle o efectivo.";
       }
       return "El total de toda la casa es " + money(c.grand) +
-        ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+        ". Solo 10% de depósito, el resto cuando esté terminado. Puede pagar con tarjeta (sin cargo), Zelle o efectivo.";
     }
     if (c.tela > 0) {
       if (state.disc > 0) {
         return "Regular total for the whole house is " + money(c.regular) + " for the gutters, plus " +
           money(c.tela) + " for the lanai screen. If we get you on the schedule this week, I can bring the gutters to " +
           money(c.close) + " — gutters and lanai screen together " + money(c.grand) +
-          ". Only 10% down, rest when it's done — no credit card surcharge.";
+          ". Only 10% down, rest when it's done. Pay by card (no card fees), Zelle, or cash, whatever's easiest.";
       }
       return "The whole house is " + money(c.regular) + " for the gutters, plus " +
         money(c.tela) + " for the lanai screen — " + money(c.grand) +
-        " together. Only 10% down, rest when it's done — no credit card surcharge.";
+        " together. Only 10% down, rest when it's done. Pay by card (no card fees), Zelle, or cash, whatever's easiest.";
     }
     if (state.disc > 0) {
       return "Regular total for the whole house is " + money(c.regular) +
         ". If we get you on the schedule this week, I can bring it to " + money(c.close) +
-        ". Only 10% down, rest when it's done — no credit card surcharge.";
+        ". Only 10% down, rest when it's done. Pay by card (no card fees), Zelle, or cash, whatever's easiest.";
     }
     return "The total for the whole house is " + money(c.grand) +
-      ". Only 10% down, rest when it's done — no credit card surcharge.";
+      ". Only 10% down, rest when it's done. Pay by card (no card fees), Zelle, or cash, whatever's easiest.";
   }
 
   /* --- storage --- */
@@ -277,7 +280,8 @@ if ("serviceWorker" in navigator) {
         gutter: state.gutter, corners: state.corners, drops: state.drops, stories: state.stories,
         disc: state.disc, diff: state.diff, small: state.small, screenOn: state.screenOn,
         lanaiL: state.lanaiL, lanaiW: state.lanaiW, screenRate: state.screenRate,
-        override: state.override, overrideAmt: state.overrideAmt, mode: state.mode, size: state.size
+        override: state.override, overrideAmt: state.overrideAmt, mode: state.mode, size: state.size,
+        priceCustom: !!state.priceCustom, priceCustomAmt: Number(state.priceCustomAmt) || 0
       },
       hideCut: state.hideCut,
       runs: runs.slice(),
@@ -388,7 +392,8 @@ if ("serviceWorker" in navigator) {
     return ({
       new: "New", noanswer: "No answer", voicemail: "Left voicemail", callback: "Callback",
       not: "Not interested", appointment: "Appointment set", quoted: "Quoted",
-      scheduled: "Scheduled"
+      scheduled: "Scheduled", texted: "Texted", optedout: "Opted out",
+      questions: "Has questions", ready: "Ready"
     })[st] || "New";
   }
 
@@ -433,7 +438,7 @@ if ("serviceWorker" in navigator) {
       lines.push(
         "Depósito del 10% para agendar: " + moneySmart(dep),
         "Saldo al terminar: " + moneySmart(bal),
-        "Aceptamos tarjetas sin recargo.",
+        "Aceptamos todas las tarjetas de crédito principales (sin cargo), Zelle o efectivo, lo que le sea más fácil.",
         "Garantía de 10 años en mano de obra / 20 años en material.",
         "",
         "¿Lo ponemos en el calendario esta semana? Responda aquí o llámeme cuando pueda."
@@ -442,7 +447,7 @@ if ("serviceWorker" in navigator) {
       lines.push(
         "10% deposit to schedule: " + moneySmart(dep),
         "Balance when finished: " + moneySmart(bal),
-        "We take cards with no credit card surcharge.",
+        "We accept all major credit cards (no card fees), Zelle, or cash, whatever's easiest for you.",
         "10-year labor warranty / 20-year material warranty.",
         "",
         "Want me to get you on the schedule this week? Just reply here or call me anytime."
@@ -1249,7 +1254,8 @@ if ("serviceWorker" in navigator) {
         gutter: state.gutter, corners: state.corners, drops: state.drops, stories: state.stories,
         disc: state.disc, diff: state.diff, small: state.small, screenOn: state.screenOn,
         lanaiL: state.lanaiL, lanaiW: state.lanaiW, screenRate: state.screenRate,
-        override: state.override, overrideAmt: state.overrideAmt, mode: state.mode, size: state.size
+        override: state.override, overrideAmt: state.overrideAmt, mode: state.mode, size: state.size,
+        priceCustom: !!state.priceCustom, priceCustomAmt: Number(state.priceCustomAmt) || 0
       },
       runs: runs.slice(),
       regular: c.regular, tela: c.tela, grand: c.grand, deposit: c.deposit
@@ -1344,7 +1350,7 @@ if ("serviceWorker" in navigator) {
       if (k) items.push(k);
     });
     loadLeads().forEach(function (e) {
-      if (e.status === "not" || e.status === "quoted") return;
+      if (e.status === "not" || e.status === "quoted" || e.status === "optedout") return;
       var k = dueKind(e.followUp);
       if (k) items.push(k);
     });
@@ -1573,6 +1579,318 @@ if ("serviceWorker" in navigator) {
     b.addEventListener("click", function () { closePanel(b.dataset.close); });
   });
   $("leadsBtn").addEventListener("click", function () { renderLeads(); openPanel("leadsPanel"); });
+
+  var COLD_DEFAULTS = {
+    en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. We're installing seamless gutters in your area and offering free estimates, with the best prices and options around. We take all major credit cards with no card fees, Zelle, or cash, and only 10% down to schedule. Want me to swing by for a quick quote? Reply STOP to opt out.",
+    es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Estamos instalando canaletas seamless en su área y ofrecemos estimados gratis, con los mejores precios y opciones de la zona. Aceptamos todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y solo 10% de depósito para agendar. ¿Quiere que pase a darle un precio rápido? Responda STOP para no recibir más mensajes."
+  };
+  var FOLLOW_DEFAULTS = {
+    en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate{amount_phrase}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. We give you the best prices and options in the area, plus a 10-year labor and 20-year material warranty. Ready to move forward? I can get you scheduled this week. Reply STOP to opt out.",
+    es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas{amount_phrase}. ¿Tiene alguna pregunta? Puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. Tenemos los mejores precios y opciones, con 10 años de garantía en mano de obra y 20 en material. ¿Listo para seguir? Lo agendo esta semana. Responda STOP para no recibir más mensajes."
+  };
+  var intakeLang = settings.lastLang === "es" ? "es" : "en";
+  var intakeKind = settings.intakeKind === "past" ? "past" : "cold";
+  var intakePhoto = "";
+  function coldTemplates() {
+    return {
+      en: String(settings.coldEn || COLD_DEFAULTS.en),
+      es: String(settings.coldEs || COLD_DEFAULTS.es)
+    };
+  }
+  function fillColdSettings() {
+    if ($("coldEn")) $("coldEn").value = coldTemplates().en;
+    if ($("coldEs")) $("coldEs").value = coldTemplates().es;
+    if ($("followEn")) $("followEn").value = followTemplates().en;
+    if ($("followEs")) $("followEs").value = followTemplates().es;
+  }
+  function followTemplates() {
+    return {
+      en: String(settings.followEn || FOLLOW_DEFAULTS.en),
+      es: String(settings.followEs || FOLLOW_DEFAULTS.es)
+    };
+  }
+  function quoteMoney(n) {
+    n = Number(n);
+    if (!isFinite(n) || n <= 0) return "";
+    return moneySmart(n);
+  }
+  function amountPhrase(lead, es) {
+    var amt = quoteMoney(lead.quoteAmount);
+    var date = lead.quoteDate ? fmtDate(lead.quoteDate) : "";
+    if (es) {
+      if (amt && date) return " por " + amt + " del " + date;
+      if (amt) return " por " + amt;
+      if (date) return " del " + date;
+      return "";
+    }
+    if (amt && date) return " for " + amt + " on " + date;
+    if (amt) return " for " + amt;
+    if (date) return " on " + date;
+    return "";
+  }
+  function leadPhotoKey(id) { return "lead:" + id; }
+  function openLeadDb() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open("delux-gutters-photos", 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains("photos")) db.createObjectStore("photos");
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function saveLeadPhoto(id, dataUrl) {
+    if (!id || !dataUrl) return Promise.resolve();
+    return openLeadDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").put({ dataUrl: dataUrl }, leadPhotoKey(id));
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    }).catch(function () {});
+  }
+  function loadLeadPhoto(id) {
+    return openLeadDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction("photos", "readonly");
+        var req = tx.objectStore("photos").get(leadPhotoKey(id));
+        req.onsuccess = function () {
+          var row = req.result;
+          resolve(row && row.dataUrl ? row.dataUrl : "");
+        };
+        req.onerror = function () { resolve(""); };
+      });
+    }).catch(function () { return ""; });
+  }
+  function compressLeadPhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var max = 1280;
+        var w = img.width, h = img.height;
+        if (w > max || h > max) {
+          var s = Math.min(max / w, max / h);
+          w = Math.round(w * s); h = Math.round(h * s);
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w; canvas.height = h;
+        canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+        URL.revokeObjectURL(url);
+        resolve(canvas.toDataURL("image/jpeg", 0.72));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
+      img.src = url;
+    });
+  }
+  function paintIntakeKind() {
+    document.querySelectorAll("#intakeKindToggle button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.kind === intakeKind);
+    });
+    if ($("pastQuoteFields")) $("pastQuoteFields").hidden = intakeKind !== "past";
+  }
+  function tomorrowIso() {
+    var d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function addedTodayCount() {
+    var start = new Date();
+    start.setHours(0, 0, 0, 0);
+    return loadLeads().filter(function (e) { return (e.createdAt || 0) >= start.getTime(); }).length;
+  }
+  function paintAddedToday() {
+    if ($("addedToday")) $("addedToday").textContent = "Added today: " + addedTodayCount();
+  }
+  function intakeStatus(text, bad) {
+    if (!$("intakeStatus")) return;
+    $("intakeStatus").textContent = text || "";
+    $("intakeStatus").classList.toggle("err", !!bad);
+  }
+  function clearIntake() {
+    $("intakeName").value = "";
+    $("intakePhone").value = "";
+    $("intakeAddr").value = "";
+    $("intakeNotes").value = "";
+    $("intakeSource").value = settings.leadSource || "Paper list";
+    if ($("intakeAmount")) $("intakeAmount").value = "";
+    if ($("intakeQuoteDate")) $("intakeQuoteDate").value = "";
+    intakePhoto = "";
+    if ($("intakeThumb")) { $("intakeThumb").hidden = true; $("intakeThumb").removeAttribute("src"); }
+    if ($("intakeCam")) $("intakeCam").value = "";
+    if ($("intakeGallery")) $("intakeGallery").value = "";
+    paintIntakeKind();
+    intakeStatus("");
+    paintAddedToday();
+    $("intakeName").focus();
+  }
+  function coldTextFor(lead) {
+    var es = intakeLang === "es";
+    var first = String(lead.name || "").trim().split(/\s+/)[0] || (es ? "" : "there");
+    var addr = String(lead.addr || "").trim();
+    var text = lead.kind === "past" ? followTemplates()[es ? "es" : "en"] : coldTemplates()[es ? "es" : "en"];
+    text = text.replace(/\{first_name\}/g, first).replace(/\{my_name\}/g, "Fernando");
+    text = text.replace(/\{amount_phrase\}/g, amountPhrase(lead, es));
+    text = text.replace(/\{amount\}/g, quoteMoney(lead.quoteAmount));
+    text = text.replace(/\{quote_date\}/g, lead.quoteDate ? fmtDate(lead.quoteDate) : "");
+    if (addr) text = text.replace(/\{address\}/g, addr);
+    else text = text.replace(/\s*\{address\}/g, "").replace(/\{address\}/g, "");
+    return text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").trim();
+  }
+  function findLeadByPhone(phone) {
+    var key = phoneKey(phone);
+    if (!key) return null;
+    var list = loadLeads();
+    for (var i = 0; i < list.length; i++) if (phoneKey(list[i].phone) === key) return list[i];
+    return null;
+  }
+  function saveIntakeLead() {
+    var name = $("intakeName").value.trim();
+    var phone = $("intakePhone").value;
+    var addr = $("intakeAddr").value.trim();
+    var notes = $("intakeNotes").value.trim();
+    var source = $("intakeSource").value.trim() || "Paper list";
+    settings.leadSource = source;
+    saveSettings();
+    if (!name && !phoneKey(phone)) { intakeStatus("Add a name or phone first.", true); return null; }
+    if (phoneKey(phone) && phoneKey(phone).length !== 10) { intakeStatus("Add a 10-digit phone.", true); return null; }
+    var existing = findLeadByPhone(phone);
+    if (existing) {
+      intakeStatus(existing.status === "optedout" ? "That phone opted out. Do not text them." : "That phone is already in the leads list.", true);
+      return null;
+    }
+    var lead = {
+      id: uid(),
+      name: name,
+      phone: formatPhone(phone, true),
+      addr: addr,
+      city: "",
+      notes: notes,
+      source: source,
+      lang: intakeLang,
+      kind: intakeKind === "past" ? "past" : "cold",
+      quoteAmount: intakeKind === "past" ? (parseFloat(String($("intakeAmount").value || "").replace(/[^0-9.]/g, "")) || 0) : 0,
+      quoteDate: intakeKind === "past" ? ($("intakeQuoteDate").value || "") : "",
+      hasPhoto: intakeKind === "past" && !!intakePhoto,
+      status: "new",
+      followUp: "",
+      createdAt: Date.now(),
+      updatedAt: Date.now(),
+      log: []
+    };
+    var list = loadLeads();
+    list.unshift(lead);
+    if (!persistLeads(list)) return null;
+    if (lead.hasPhoto) saveLeadPhoto(lead.id, intakePhoto);
+    renderLeads();
+    paintAddedToday();
+    return lead;
+  }
+  function markLeadTexted(id) {
+    var list = loadLeads();
+    list.forEach(function (e) {
+      if (e.id !== id) return;
+      e.status = "texted";
+      e.textedAt = Date.now();
+      e.followUp = tomorrowIso();
+      e.updatedAt = Date.now();
+      e.log = e.log || [];
+      e.log.push({ at: Date.now(), outcome: "texted", note: e.kind === "past" ? "Past quote follow-up" : "Cold text" });
+    });
+    persistLeads(list);
+    renderLeads();
+  }
+  function openAddLeads() {
+    $("toolsDrawer").hidden = true;
+    if ($("toolsBtn")) { $("toolsBtn").setAttribute("aria-expanded", "false"); $("toolsBtn").textContent = "More tools"; }
+    $("intakeSource").value = settings.leadSource || "Paper list";
+    paintIntakeKind();
+    paintAddedToday();
+    document.querySelectorAll("#leadLangToggle button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.lang === intakeLang);
+    });
+    openPanel("addLeadsPanel");
+    setTimeout(function () { $("intakeName").focus(); }, 50);
+  }
+  if ($("addLeadsHomeBtn")) $("addLeadsHomeBtn").addEventListener("click", openAddLeads);
+  if ($("addLeadsBtn")) $("addLeadsBtn").addEventListener("click", openAddLeads);
+  if ($("intakePhone")) $("intakePhone").addEventListener("input", function (e) {
+    e.target.value = formatPhone(e.target.value);
+    var existing = findLeadByPhone(e.target.value);
+    if (existing) intakeStatus(existing.status === "optedout" ? "That phone opted out. Do not text them." : "That phone is already in the leads list.", true);
+    else intakeStatus("");
+  });
+  document.querySelectorAll("#leadLangToggle button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      intakeLang = b.dataset.lang === "es" ? "es" : "en";
+      document.querySelectorAll("#leadLangToggle button").forEach(function (x) { x.classList.toggle("on", x === b); });
+    });
+  });
+  if ($("intakeNextBtn")) $("intakeNextBtn").addEventListener("click", function () {
+    var lead = saveIntakeLead();
+    if (!lead) return;
+    clearIntake();
+    intakeStatus("Saved. Next lead.");
+  });
+  if ($("intakeTextBtn")) $("intakeTextBtn").addEventListener("click", function () {
+    if (!phoneKey($("intakePhone").value) || phoneKey($("intakePhone").value).length !== 10) {
+      intakeStatus("Add a 10-digit phone before texting.", true);
+      $("intakePhone").focus();
+      return;
+    }
+    var lead = saveIntakeLead();
+    if (!lead) return;
+    if (!window.DeluxQuo) { intakeStatus("Texting is not ready.", true); return; }
+    window.DeluxQuo.openText({
+      phone: lead.phone,
+      text: coldTextFor(lead),
+      kind: lead.kind === "past" ? "Past quote follow-up" : "Cold text",
+      onSent: function () {
+        markLeadTexted(lead.id);
+        if (window.DeluxQuo.closeText) window.DeluxQuo.closeText();
+        $("addLeadsPanel").hidden = false;
+        clearIntake();
+        intakeStatus("Text sent. Next lead.");
+      }
+    });
+  });
+  fillColdSettings();
+  if ($("settingsBtn")) $("settingsBtn").addEventListener("click", fillColdSettings);
+  if ($("coldSaveBtn")) $("coldSaveBtn").addEventListener("click", function () {
+    settings.coldEn = $("coldEn").value.trim() || COLD_DEFAULTS.en;
+    settings.coldEs = $("coldEs").value.trim() || COLD_DEFAULTS.es;
+    saveSettings();
+    fillColdSettings();
+    $("coldStatus").textContent = "Cold text saved.";
+  });
+  if ($("followSaveBtn")) $("followSaveBtn").addEventListener("click", function () {
+    settings.followEn = $("followEn").value.trim() || FOLLOW_DEFAULTS.en;
+    settings.followEs = $("followEs").value.trim() || FOLLOW_DEFAULTS.es;
+    saveSettings();
+    fillColdSettings();
+    $("followStatus").textContent = "Follow-up text saved.";
+  });
+  document.querySelectorAll("#intakeKindToggle button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      intakeKind = b.dataset.kind === "past" ? "past" : "cold";
+      settings.intakeKind = intakeKind;
+      saveSettings();
+      paintIntakeKind();
+    });
+  });
+  function takeIntakePhoto(input) {
+    var file = input.files && input.files[0];
+    if (!file) return;
+    compressLeadPhoto(file).then(function (dataUrl) {
+      intakePhoto = dataUrl;
+      $("intakeThumb").src = dataUrl;
+      $("intakeThumb").hidden = false;
+    }).catch(function () { intakeStatus("Couldn't read that photo.", true); });
+  }
+  if ($("intakeCam")) $("intakeCam").addEventListener("change", function () { takeIntakePhoto(this); });
+  if ($("intakeGallery")) $("intakeGallery").addEventListener("change", function () { takeIntakePhoto(this); });
   $("statsBtn").addEventListener("click", function () { renderStats(); openPanel("statsPanel"); });
   $("settingsBtn").addEventListener("click", function () { openPanel("settingsPanel"); });
   if ($("toolsBtn")) $("toolsBtn").addEventListener("click", function () {
@@ -1663,7 +1981,7 @@ if ("serviceWorker" in navigator) {
 
   function renderLeads() {
     var list = loadLeads();
-    var openCount = list.filter(function (e) { return e.status !== "not" && e.status !== "quoted"; }).length;
+    var openCount = list.filter(function (e) { return e.status !== "not" && e.status !== "quoted" && e.status !== "optedout"; }).length;
     $("leadsBadge").textContent = openCount;
     document.querySelectorAll("#leadFilters button").forEach(function (b) {
       b.classList.toggle("on", b.dataset.filter === leadFilter);
@@ -1672,10 +1990,15 @@ if ("serviceWorker" in navigator) {
     var shown = list.filter(function (e) {
       var blob = [e.name, e.phone, e.addr, e.city, e.notes].join(" ");
       if (!matchesSearch(blob, q)) return false;
-      if (leadFilter === "due") return !!dueKind(e.followUp) && e.status !== "not";
-      if (leadFilter === "open") return e.status !== "not" && e.status !== "quoted";
+      if (e.status === "optedout" && leadFilter !== "all") return false;
+      if (leadFilter === "due") return !!dueKind(e.followUp) && e.status !== "not" && e.status !== "optedout";
+      if (leadFilter === "open") return e.status !== "not" && e.status !== "quoted" && e.status !== "optedout";
       if (leadFilter === "appt") return e.status === "appointment";
-      return true;
+      if (leadFilter === "queue") return !!e.textedAt && e.status !== "not" && e.status !== "quoted" && e.status !== "ready" && e.status !== "appointment" && e.status !== "optedout";
+      return e.status !== "optedout" || leadFilter === "all";
+    }).sort(function (a, b) {
+      if (leadFilter !== "queue") return 0;
+      return (a.textedAt || 0) - (b.textedAt || 0);
     });
     if (!shown.length) {
       $("leadList").innerHTML = '<div class="saved-empty">' + (list.length ? "Nothing in this filter." : "No leads yet — add one or paste a list.") + "</div>";
@@ -1685,6 +2008,28 @@ if ("serviceWorker" in navigator) {
     $("leadList").innerHTML = shown.map(function (e) {
       var tel = telHref(e.phone);
       var due = dueKind(e.followUp);
+      if (leadFilter === "queue") {
+        var textedWhen = e.textedAt ? new Date(e.textedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+        var past = e.kind === "past";
+        var amount = past && e.quoteAmount ? moneySmart(e.quoteAmount) : "";
+        return '<div class="lead-card">' +
+          '<div class="saved-top"><div class="saved-name">' + escHtml(e.name || "No name") +
+            '<span class="status-chip">' + leadStatusLabel(e.status) + "</span>" +
+            (past ? '<span class="past-tag">Past quote' + (amount ? " · " + amount : "") + "</span>" : "") +
+          "</div></div>" +
+          '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), e.addr, textedWhen ? "Texted " + textedWhen : ""].filter(Boolean).join(" · ")) + "</div>" +
+          (past && e.hasPhoto ? '<img class="quote-thumb" data-lead-photo="' + e.id + '" alt="Paper quote" />' : "") +
+          '<div class="queue-actions">' +
+            (tel ? '<button type="button" class="act-call" data-lead-call="' + e.id + '">Call</button>' : "") +
+            '<button type="button" data-lead-act="noanswer" data-id="' + e.id + '">No answer</button>' +
+            (past ? '<button type="button" data-lead-act="questions" data-id="' + e.id + '">Has questions</button>' : "") +
+            '<button type="button" data-lead-act="callback" data-id="' + e.id + '">Callback</button>' +
+            '<button type="button" data-lead-act="not" data-id="' + e.id + '">Not interested</button>' +
+            (past
+              ? '<button type="button" data-lead-act="ready" data-id="' + e.id + '">Ready</button>'
+              : '<button type="button" data-lead-act="quote" data-id="' + e.id + '">Set appointment</button>') +
+          "</div></div>";
+      }
       var log = (e.log || []).slice(-4).map(function (row) {
         var when = new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         return "<div>" + escHtml(when + " · " + leadStatusLabel(row.outcome) + (row.note ? " · " + row.note : "")) + "</div>";
@@ -1704,6 +2049,7 @@ if ("serviceWorker" in navigator) {
         "</div>" +
         '<div class="overflow-menu" id="leadMore-' + e.id + '" hidden>' +
           '<button type="button" class="act-copy" data-lead-act="schedule" data-id="' + e.id + '">Schedule</button>' +
+          '<button type="button" data-lead-act="optedout" data-id="' + e.id + '">Opted out</button>' +
           '<button type="button" class="act-copy del' + (armedLeadDelete === e.id ? " arm" : "") + '" data-lead-act="delete" data-id="' + e.id + '">' +
             (armedLeadDelete === e.id ? "Tap again" : "Delete") + "</button>" +
         "</div>" +
@@ -1719,6 +2065,12 @@ if ("serviceWorker" in navigator) {
         (log ? '<div class="log">' + log + "</div>" : "") +
       "</div>";
     }).join("");
+    document.querySelectorAll("#leadList img[data-lead-photo]").forEach(function (img) {
+      loadLeadPhoto(img.dataset.leadPhoto).then(function (src) {
+        if (src) img.src = src;
+        else img.hidden = true;
+      });
+    });
     renderDueStrip();
   }
   $("leadList").addEventListener("change", function (ev) {
@@ -1745,6 +2097,10 @@ if ("serviceWorker" in navigator) {
     if (leadText) {
       var leadRow = null;
       loadLeads().forEach(function (e) { if (e.id === leadText.dataset.leadText) leadRow = e; });
+      if (leadRow && leadRow.status === "optedout") {
+        leadMsg("This person opted out. Do not text them.", true);
+        return;
+      }
       if (leadRow && window.DeluxQuo) {
         window.DeluxQuo.openText({ phone: leadRow.phone, text: "", kind: "Lead text" });
       }
@@ -1777,19 +2133,38 @@ if ("serviceWorker" in navigator) {
       renderLeads();
       return;
     }
-    if (act === "quote") {
+    if (act === "quote" || act === "ready") {
       blankQuote();
       cust.name = e.name || "";
       cust.phone = e.phone || "";
       cust.addr = e.addr || "";
       cust.city = e.city || "";
       fillCustFields();
-      e.status = "quoted";
+      if (act === "ready" && Number(e.quoteAmount) > 0) {
+        state.priceCustom = true;
+        state.priceCustomAmt = cents(Number(e.quoteAmount));
+      }
+      e.status = act === "ready" ? "ready" : "quoted";
       e.updatedAt = Date.now();
+      e.log = e.log || [];
+      e.log.push({ at: Date.now(), outcome: e.status, note: act === "ready" ? "Ready — opened estimate" : "" });
       persistLeads(list2);
       closePanel("leadsPanel");
       render();
+      saveDraft();
       jumpCustomer();
+      return;
+    }
+    if (act === "questions") {
+      var note = window.prompt("What questions do they have?", e.notes || "");
+      if (note == null) return;
+      e.notes = String(note).trim();
+      e.status = "questions";
+      e.updatedAt = Date.now();
+      e.log = e.log || [];
+      e.log.push({ at: Date.now(), outcome: "questions", note: e.notes });
+      persistLeads(list2);
+      renderLeads();
       return;
     }
     e.status = act;
@@ -1797,6 +2172,8 @@ if ("serviceWorker" in navigator) {
     e.log = e.log || [];
     e.log.push({ at: Date.now(), outcome: act, note: "" });
     if (act === "callback" && !e.followUp) e.followUp = todayIso();
+    if (act === "noanswer" && e.textedAt) e.status = "texted";
+    if (act === "optedout") e.followUp = "";
     persistLeads(list2);
     renderLeads();
   });
@@ -1816,6 +2193,17 @@ if ("serviceWorker" in navigator) {
       [money(totalSold), "Total sold"]
     ];
     if (!state.hideCut) boxes.push([moneySmart(commission), "Commission earned"]);
+    var pastLeads = loadLeads().filter(function (e) { return e.kind === "past" && e.textedAt; });
+    var soldPhones = {};
+    list.forEach(function (e) {
+      if (e.status === "sold" || e.status === "scheduled" || e.status === "completed") {
+        var key = phoneKey(e.cust && e.cust.phone);
+        if (key) soldPhones[key] = true;
+      }
+    });
+    var pastSold = pastLeads.filter(function (e) { return soldPhones[phoneKey(e.phone)]; }).length;
+    boxes.push([pastLeads.length, "Past quotes followed up"]);
+    boxes.push([pastSold, "Past quotes sold"]);
     $("statGrid").innerHTML = boxes.map(function (b) {
       return '<div class="box"><div class="n">' + b[0] + '</div><div class="l">' + b[1] + "</div></div>";
     }).join("");
@@ -1986,6 +2374,45 @@ if ("serviceWorker" in navigator) {
     reader.readAsText(file);
   });
 
+  function paintPriceChip(c) {
+    var chip = $("priceChip");
+    if (!chip) return;
+    if (!state.priceCustom) { chip.hidden = true; return; }
+    chip.hidden = false;
+    chip.textContent = "Custom price · Reset to " + money(c.calcRegular);
+  }
+  function openPriceModal() {
+    var c = calc();
+    var prefill = state.priceCustom ? state.priceCustomAmt : c.calcRegular;
+    $("priceCustomInput").value = String(prefill);
+    $("priceCalcNote").textContent = "Calculated price is " + money(c.calcRegular) + ".";
+    $("priceModal").hidden = false;
+    setTimeout(function () { $("priceCustomInput").focus(); $("priceCustomInput").select(); }, 50);
+  }
+  function saveCustomPrice() {
+    var raw = String($("priceCustomInput").value || "").replace(/[^0-9.]/g, "");
+    var n = parseFloat(raw);
+    if (!isFinite(n) || n < 0) {
+      $("priceCalcNote").textContent = "Type a price, then tap Save.";
+      return;
+    }
+    state.priceCustom = true;
+    state.priceCustomAmt = cents(n);
+    $("priceModal").hidden = true;
+    render();
+    saveDraft();
+  }
+  if ($("grandAmt")) $("grandAmt").addEventListener("click", openPriceModal);
+  if ($("barTotal")) $("barTotal").addEventListener("click", openPriceModal);
+  if ($("priceChip")) $("priceChip").addEventListener("click", function () {
+    state.priceCustom = false;
+    state.priceCustomAmt = 0;
+    render();
+    saveDraft();
+  });
+  if ($("priceCancelBtn")) $("priceCancelBtn").addEventListener("click", function () { $("priceModal").hidden = true; });
+  if ($("priceSaveBtn")) $("priceSaveBtn").addEventListener("click", saveCustomPrice);
+
   function render(keepFocus) {
     if (state.mode === "runs") syncFromRuns();
     var c = calc();
@@ -2103,10 +2530,11 @@ if ("serviceWorker" in navigator) {
         ? "lanai screen (tela) <b>" + money(c.tela) + "</b> — owner's number"
         : "lanai <b>" + state.lanaiL + " × " + state.lanaiW + " ft</b> = <b>" + c.sqft + " sq ft</b> × $" +
           state.screenRate + " = <b>" + money(c.tela) + "</b> tela") : "");
-    $("regAmt").innerHTML = state.disc > 0 ? '<span class="strike">' + money(c.regular) + "</span>" : money(c.regular);
+    var showMoney = state.priceCustom ? moneySmart : money;
+    $("regAmt").innerHTML = state.disc > 0 ? '<span class="strike">' + showMoney(c.regular) + "</span>" : showMoney(c.regular);
     $("discLine").hidden = state.disc <= 0;
     $("discText").textContent = "Schedule-this-week price (−" + state.disc + "%)";
-    $("closeAmt").textContent = money(c.close);
+    $("closeAmt").textContent = showMoney(c.close);
     $("telaLine").hidden = c.tela <= 0;
     $("telaText").textContent = state.override
       ? "+ Lanai screen (tela, owner's number)"
@@ -2114,11 +2542,12 @@ if ("serviceWorker" in navigator) {
     $("telaAmt").textContent = money(c.tela);
     $("grandCap").textContent = c.tela > 0 ? "Bundle total · gutters + screen" : "Grand total";
     $("barCap").textContent = c.tela > 0 ? "Bundle total" : "Grand total";
-    $("grandAmt").textContent = money(c.grand);
+    $("grandAmt").textContent = showMoney(c.grand);
+    paintPriceChip(c);
     $("perFt").textContent = c.totalFt ? "gutters work out to $" + c.perFt.toFixed(2) + " per combined ft" : "";
     $("depAmt").textContent = moneySmart(c.deposit);
     $("cutAmt").textContent = moneySmart(c.cut);
-    $("barTotal").textContent = money(c.grand);
+    $("barTotal").textContent = showMoney(c.grand);
     $("barDep").textContent = moneySmart(c.deposit);
 
     $("script").textContent = scriptText(c);

@@ -175,7 +175,7 @@
     if (D.getLoadedId()) keep[D.getLoadedId()] = true;
     return idbAll().then(function (all) {
       return Promise.all(Object.keys(all).map(function (k) {
-        if (keep[k] || String(k).indexOf("draft") === 0 || String(k).indexOf("house:") === 0 && (keep[String(k).slice(6)] || String(k).indexOf("house:draft") === 0)) return null;
+        if (keep[k] || String(k).indexOf("draft") === 0 || String(k).indexOf("lead:") === 0 || String(k).indexOf("house:") === 0 && (keep[String(k).slice(6)] || String(k).indexOf("house:draft") === 0)) return null;
         return idbDel(k);
       }));
     });
@@ -373,27 +373,12 @@
     var first = String(cust.name || "").trim().split(/\s+/)[0];
     var s = settings();
     var lines = es ? [
-      "Hola " + (first || "") + ", gracias por aprobar el estimado de Delux Seamless Gutters.",
-      "El depósito del 10% para agendar es " + D.moneySmart(c.deposit) + ".",
-      "Saldo al terminar: " + D.moneySmart(c.balance) + "."
+      "Hola " + (first || "") + ", ¡gracias por aprobar su estimado de Delux Seamless Gutters! El depósito del 10% para agendarlo es " + D.moneySmart(c.deposit) + ", y el saldo de " + D.moneySmart(c.balance) + " se paga cuando termine el trabajo. Aceptamos todas las tarjetas de crédito principales (sin cargo), Zelle o efectivo, lo que le sea más fácil. Dígame cómo prefiere pagar y lo agendo."
     ] : [
-      "Hi " + (first || "there") + ", thanks for approving the Delux Seamless Gutters estimate.",
-      "The 10% deposit to schedule is " + D.moneySmart(c.deposit) + ".",
-      "Balance when finished: " + D.moneySmart(c.balance) + "."
+      "Hi " + (first || "there") + ", thanks for approving your Delux Seamless Gutters estimate! The 10% deposit to get you on the schedule is " + D.moneySmart(c.deposit) + ", and the balance of " + D.moneySmart(c.balance) + " is due when the job is finished. We accept all major credit cards (no card fees), Zelle, or cash, whatever's easiest for you. Just let me know how you'd like to pay and I'll get you scheduled."
     ];
-    if (s.zelleTo) {
-      lines.push(es ? ("Zelle: " + s.zelleTo) : ("Zelle: " + s.zelleTo));
-    } else {
-      lines.push(es
-        ? "Le confirmo los datos de Zelle en un momento."
-        : "I'll confirm the Zelle details in a moment.");
-    }
-    if (s.cardLink) {
-      lines.push(es ? ("Pago con tarjeta: " + s.cardLink) : ("Card payment: " + s.cardLink));
-    }
-    lines.push(es
-      ? "Aceptamos tarjetas y Zelle. Cuando llegue el depósito lo pongo en el calendario."
-      : "We take cards and Zelle. Once the deposit is in, I'll get you on the schedule.");
+    if (s.zelleTo) lines.push("Zelle: " + s.zelleTo);
+    if (s.cardLink) lines.push(es ? ("Pagar con tarjeta: " + s.cardLink) : ("Pay by card: " + s.cardLink));
     return lines.join("\n");
   }
   function updateDepositBtn() {
@@ -477,7 +462,7 @@
       });
     });
     D.loadLeads().forEach(function (e) {
-      if (e.status === "not" || e.status === "quoted") return;
+      if (e.status === "not" || e.status === "quoted" || e.status === "optedout") return;
       q.push({
         kind: "lead", id: e.id, name: e.name, phone: e.phone,
         addr: [e.addr, e.city].filter(Boolean).join(", "),
