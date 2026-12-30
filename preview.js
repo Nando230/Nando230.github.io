@@ -809,8 +809,8 @@
   }
 
   function cardView(photo) {
-    if (photo.aiImage) return photo.previewView || "ai";
-    return showAfter ? "drawn" : "original";
+    if (photo.aiImage && !aiOutdated(photo)) return "ai";
+    return "drawn";
   }
 
   function paintCard(photo, canvas) {
@@ -831,36 +831,17 @@
 
   function renderHouseList() {
     var box = $("houseList");
-    var hint = $("aiHouseHint");
-    if (hint) hint.hidden = aiReady();
     if (!houses.length) { box.innerHTML = ""; return; }
-    var ready = aiReady();
     box.innerHTML = houses.map(function (p, i) {
       migratePhoto(p);
-      var outdated = aiOutdated(p);
-      var view = cardView(p);
-      var views = p.aiImage
-        ? '<div class="house-views" data-house-views="' + i + '">' +
-          '<button type="button" data-house-view="original"' + (view === "original" ? ' class="on"' : "") + ">Original</button>" +
-          '<button type="button" data-house-view="drawn"' + (view === "drawn" ? ' class="on"' : "") + ">Drawn</button>" +
-          '<button type="button" data-house-view="ai"' + (view === "ai" ? ' class="on"' : "") + ">AI</button></div>"
-        : "";
       var note = "";
       if (p.aiError) note = '<p class="house-note is-warn">' + String(p.aiError).replace(/</g, "&lt;") + "</p>";
-      else if (outdated) note = '<p class="house-note is-warn">This AI preview is outdated. Redo AI to match the new drawing.</p>';
-      else if (!ready) note = '<p class="house-note">Set the AI render URL and access code in Settings to use Make it real.</p>';
-      var aiButtons = p.aiImage
-        ? '<button type="button" data-house-redo="' + i + '"' + (ready ? "" : " disabled") + ">Redo AI</button>" +
-          '<button type="button" data-house-ai-del="' + i + '">Remove AI</button>'
-        : '<button type="button" class="ai-make" data-house-ai="' + i + '"' + (ready ? "" : " disabled") + ">Make it real (AI)</button>";
+      else if (aiOutdated(p)) note = '<p class="house-note is-warn">Marks changed. Open it and tap Done to refresh.</p>';
       return '<div class="house-card" data-house="' + i + '">' +
-        '<canvas data-house-canvas="' + i + '"></canvas>' +
-        views + note +
-        '<div class="house-meta"><input data-house-label="' + i + '" maxlength="40" value="' +
-        String(p.label || "").replace(/"/g, "&quot;") + '" /></div>' +
-        '<div class="house-btns"><button type="button" class="house-mark" data-house-edit="' + i + '">Mark gutters</button>' +
-        '<button type="button" class="house-del" data-house-del="' + i + '">Remove</button></div>' +
-        '<div class="house-ai">' + aiButtons + "</div></div>";
+        '<canvas data-house-canvas="' + i + '" data-house-open="' + i + '"></canvas>' +
+        note +
+        '<div class="house-meta"><b>' + String(p.label || "Front").replace(/</g, "&lt;") + "</b>" +
+        '<button type="button" class="house-del" data-house-del="' + i + '">Remove</button></div></div>';
     }).join("");
     houses.forEach(function (p, i) {
       var dest = box.querySelector('canvas[data-house-canvas="' + i + '"]');
@@ -871,9 +852,26 @@
   var aiAbort = null;
   var aiTimer = null;
 
-  function setAiProgress(on) {
+  function setAiProgress(on, photo) {
     var box = $("aiProgress");
     if (box) box.hidden = !on;
+    if (!on || !photo) return;
+    renderPhotoCanvas(photo, true).then(function (drawn) {
+      var canvas = $("aiProgressCanvas");
+      if (!canvas || $("aiProgress").hidden) return;
+      var stageW = window.innerWidth;
+      var stageH = window.innerHeight;
+      var ratio = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.round(stageW * ratio);
+      canvas.height = Math.round(stageH * ratio);
+      var ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#0b141d";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      var scale = Math.min(canvas.width / drawn.width, canvas.height / drawn.height);
+      var w = drawn.width * scale;
+      var h = drawn.height * scale;
+      ctx.drawImage(drawn, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+    });
   }
 
   function finishAi() {
@@ -882,22 +880,26 @@
     setAiProgress(false);
   }
 
-  function runAiRender(index) {
+  function runAiRender(index, thenCustomer) {
     var photo = houses[index];
     if (!photo) return;
+    function done() {
+      if (thenCustomer) openCustomerView(index);
+      else renderHouseList();
+    }
     if (!aiReady()) {
       photo.aiError = aiMessage("setup");
-      renderHouseList();
+      done();
       return;
     }
     if (navigator.onLine === false) {
       photo.aiError = aiMessage("offline");
-      renderHouseList();
+      done();
       return;
     }
     if (aiAbort) return;
     photo.aiError = "";
-    setAiProgress(true);
+    setAiProgress(true, photo);
     var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
     aiAbort = ctrl;
     var timedOut = false;
@@ -942,7 +944,7 @@
       });
     }).then(function () {
       finishAi();
-      renderHouseList();
+      done();
     }).catch(function (err) {
       var kind = "other";
       if (timedOut) kind = "timeout";
@@ -953,7 +955,7 @@
       else if (err && (err.status === 429 || /limit/i.test(String(err.detail || "")))) kind = "limit";
       photo.aiError = aiMessage(kind);
       finishAi();
-      persistHouses().then(renderHouseList);
+      persistHouses().then(done);
     });
   }
 
@@ -985,22 +987,25 @@
     ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
     ctx.drawImage(baseCanvas, 0, 0);
     drawMarkup(ctx, currentPhoto(), img.width, img.height, gutterColor(), { selection: true });
-    var gy = (currentPhoto().groundY == null ? 0.9 : currentPhoto().groundY) * img.height;
-    ctx.strokeStyle = "rgba(255, 210, 80, .95)";
-    ctx.lineWidth = 3 / view.scale;
-    ctx.setLineDash([10 / view.scale, 8 / view.scale]);
-    ctx.beginPath();
-    ctx.moveTo(0, gy);
-    ctx.lineTo(img.width, gy);
-    ctx.stroke();
-    ctx.setLineDash([]);
-    ctx.fillStyle = "rgba(255,210,80,.95)";
-    ctx.beginPath();
-    ctx.arc(img.width - 18 / view.scale, gy, 11 / view.scale, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = "rgba(255,210,80,.95)";
-    ctx.font = Math.max(14, 16 / view.scale) + "px sans-serif";
-    ctx.fillText("Ground", 8, gy - 6 / view.scale);
+    var fineOpen = $("markupFine") && !$("markupFine").hidden;
+    if (tool === "down" || fineOpen) {
+      var gy = (currentPhoto().groundY == null ? 0.9 : currentPhoto().groundY) * img.height;
+      ctx.strokeStyle = "rgba(255, 210, 80, .95)";
+      ctx.lineWidth = 3 / view.scale;
+      ctx.setLineDash([10 / view.scale, 8 / view.scale]);
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(img.width, gy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(255,210,80,.95)";
+      ctx.beginPath();
+      ctx.arc(img.width - 18 / view.scale, gy, 11 / view.scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "rgba(255,210,80,.95)";
+      ctx.font = Math.max(14, 16 / view.scale) + "px sans-serif";
+      ctx.fillText("Ground", 8, gy - 6 / view.scale);
+    }
     drawLoupe();
   }
 
@@ -1155,6 +1160,7 @@
   function setHint() {
     var mode = $("markupMode");
     var hint = $("markupHint");
+    if (!mode || !hint) return;
     if (tool === "gutter") {
       mode.textContent = pending
         ? "Mode: GUTTERS — tap the other end of this run"
@@ -1186,6 +1192,16 @@
     $("markupTiltWrap").hidden = !(item && item.type === "gutter");
     $("markupNudge").hidden = selected < 0;
     $("markupLength").hidden = !(item && item.type === "down");
+    var downBtn = $("markupDownBtn");
+    var photo = currentPhoto();
+    var hasGutter = !!(photo && (photo.markup || []).some(function (m) { return m.type === "gutter"; }));
+    if (downBtn) downBtn.hidden = !hasGutter && tool !== "down";
+    var overlay = $("markupHintOverlay");
+    if (overlay) {
+      var seen = false;
+      try { seen = localStorage.getItem("delux-preview-hint-v1") === "1"; } catch (e) {}
+      overlay.hidden = seen || hasGutter || tool !== "gutter";
+    }
     var snapGroundBtn = $("markupSnapGroundBtn");
     if (snapGroundBtn) snapGroundBtn.classList.toggle("on", snapGround);
     var lightBtn = $("markupLightBtn");
@@ -1244,6 +1260,7 @@
     });
     pending = null;
     selected = photo.markup.length - 1;
+    try { localStorage.setItem("delux-preview-hint-v1", "1"); } catch (e) {}
     persistHouses();
     syncSliders();
     updateButtons();
@@ -1351,8 +1368,10 @@
     redoStack = [];
     tool = "gutter";
     var photo = migratePhoto(houses[i]);
+    if ($("customerView")) $("customerView").hidden = true;
+    if ($("markupFine")) $("markupFine").hidden = true;
     $("markupEditor").hidden = false;
-    $("markupTitle").textContent = photo.label || "House preview";
+    $("markupTitle").textContent = photo.label || "Front";
     setTool("gutter");
     img = new Image();
     img.onload = function () {
@@ -1371,47 +1390,83 @@
     $("markupEditor").hidden = true;
     persistHouses().then(function () {
       renderHouseList();
-      var card = document.querySelector('.house-card[data-house="' + editIndex + '"]');
-      if (card && card.scrollIntoView) card.scrollIntoView({ block: "nearest" });
     });
+  }
+  function finishMarks() {
+    var index = editIndex;
+    closeEditor();
+    var photo = houses[index];
+    if (!photo) return;
+    var needs = aiReady() && photo.markup && photo.markup.length && (!photo.aiImage || aiOutdated(photo));
+    if (needs) runAiRender(index, true);
+    else openCustomerView(index);
   }
   function setTool(next) {
     tool = next;
     pending = null;
     extending = false;
     hideLoupe();
-    document.querySelectorAll("#markupTools button").forEach(function (b) {
+    document.querySelectorAll("#markupEditor [data-tool]").forEach(function (b) {
       b.classList.toggle("on", b.dataset.tool === tool);
     });
     updateButtons();
     scheduleDraw();
   }
 
+  function nextSideLabel() {
+    var used = {};
+    houses.forEach(function (p) { used[p.label] = true; });
+    var order = ["Front", "Left", "Right", "Back"];
+    for (var i = 0; i < order.length; i++) if (!used[order[i]]) return order[i];
+    return "Front";
+  }
   $("houseSideRow").addEventListener("click", function (ev) {
     var btn = ev.target.closest ? ev.target.closest("button[data-side]") : null;
     if (!btn) return;
     side = btn.dataset.side;
+    var photo = currentPhoto();
+    if (photo) {
+      photo.label = side;
+      $("markupTitle").textContent = side;
+      persistHouses();
+    }
     document.querySelectorAll("#houseSideRow button").forEach(function (b) { b.classList.toggle("on", b === btn); });
   });
-  $("previewToggle").addEventListener("click", function (ev) {
-    var btn = ev.target.closest ? ev.target.closest("button[data-view]") : null;
-    if (!btn) return;
-    showAfter = btn.dataset.view === "after";
-    document.querySelectorAll("#previewToggle button").forEach(function (b) { b.classList.toggle("on", b === btn); });
-    renderHouseList();
+  function showHouseSheet() {
+    if ($("houseSheet")) $("houseSheet").hidden = false;
+  }
+  function hideHouseSheet() {
+    if ($("houseSheet")) $("houseSheet").hidden = true;
+  }
+  if ($("houseShowBtn")) $("houseShowBtn").addEventListener("click", showHouseSheet);
+  if ($("houseCamBtn")) $("houseCamBtn").addEventListener("click", function () {
+    hideHouseSheet();
+    $("houseInput").click();
+  });
+  if ($("houseGalBtn")) $("houseGalBtn").addEventListener("click", function () {
+    hideHouseSheet();
+    $("houseGallery").click();
+  });
+  if ($("houseSheetCancel")) $("houseSheetCancel").addEventListener("click", hideHouseSheet);
+  if ($("markupFineBtn")) $("markupFineBtn").addEventListener("click", function () {
+    var fine = $("markupFine");
+    fine.hidden = !fine.hidden;
+    $("markupFineBtn").classList.toggle("on", !fine.hidden);
+    fitView();
+    scheduleDraw();
   });
   function addHouseFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return Promise.resolve();
-    return files.reduce(function (chain, file) {
-      return chain.then(function () {
-        return compressImage(file).then(function (dataUrl) {
-          houses.push({ id: D.uid(), label: side, dataUrl: dataUrl, groundY: 0.9, markup: [], createdAt: Date.now() });
-        });
-      });
-    }, Promise.resolve()).then(function () {
+    var file = files[0];
+    var label = houses.length ? nextSideLabel() : "Front";
+    side = label;
+    return compressImage(file).then(function (dataUrl) {
+      houses.push({ id: D.uid(), label: label, dataUrl: dataUrl, groundY: 0.9, markup: [], createdAt: Date.now() });
       renderHouseList();
       return persistHouses();
+    }).then(function () {
+      openEditor(houses.length - 1);
     });
   }
   function bindHouseInput(id) {
@@ -1424,37 +1479,15 @@
   bindHouseInput("houseInput");
   bindHouseInput("houseGallery");
   $("houseList").addEventListener("click", function (ev) {
-    var edit = ev.target.closest ? ev.target.closest("button[data-house-edit]") : null;
     var del = ev.target.closest ? ev.target.closest("button[data-house-del]") : null;
-    var ai = ev.target.closest ? ev.target.closest("button[data-house-ai], button[data-house-redo]") : null;
-    var aiDel = ev.target.closest ? ev.target.closest("button[data-house-ai-del]") : null;
-    var viewBtn = ev.target.closest ? ev.target.closest("button[data-house-view]") : null;
-    if (edit) openEditor(+edit.dataset.houseEdit);
+    var open = ev.target.closest ? ev.target.closest("[data-house-open]") : null;
     if (del) {
       houses.splice(+del.dataset.houseDel, 1);
       renderHouseList();
       persistHouses();
+      return;
     }
-    if (ai) runAiRender(+(ai.dataset.houseAi || ai.dataset.houseRedo));
-    if (aiDel) {
-      var gone = houses[+aiDel.dataset.houseAiDel];
-      if (gone) {
-        delete gone.aiImage;
-        delete gone.aiSig;
-        delete gone.aiAt;
-        gone.previewView = "drawn";
-        gone.aiError = "";
-        persistHouses().then(renderHouseList);
-      }
-    }
-    if (viewBtn) {
-      var card = viewBtn.closest("[data-house]");
-      var photo = card ? houses[+card.dataset.house] : null;
-      if (photo) {
-        photo.previewView = viewBtn.dataset.houseView;
-        persistHouses().then(renderHouseList);
-      }
-    }
+    if (open) openCustomerView(+open.dataset.houseOpen);
   });
   if ($("aiCancelBtn")) $("aiCancelBtn").addEventListener("click", function () {
     if (aiAbort) aiAbort.abort();
@@ -1466,10 +1499,10 @@
     if (houses[i]) { houses[i].label = inp.value; persistHouses(); }
   });
 
-  document.querySelectorAll("#markupTools button").forEach(function (b) {
+  document.querySelectorAll("#markupEditor [data-tool]").forEach(function (b) {
     b.addEventListener("click", function () { setTool(b.dataset.tool); });
   });
-  $("markupDoneBtn").addEventListener("click", closeEditor);
+  $("markupDoneBtn").addEventListener("click", finishMarks);
   $("markupSnapBtn").addEventListener("click", function () {
     snapLevel = !snapLevel;
     try { localStorage.setItem(SNAP_KEY, snapLevel ? "1" : "0"); } catch (e) {}
@@ -1814,6 +1847,10 @@
   stage.addEventListener("pointerup", endPointer);
   stage.addEventListener("pointercancel", endPointer);
   window.addEventListener("resize", function () {
+    if ($("customerView") && !$("customerView").hidden && custAfter) {
+      fitCustomer();
+      drawCustomer();
+    }
     if (!$("markupEditor").hidden) { fitView(); drawEditor(); }
   });
 
@@ -1915,7 +1952,210 @@
     });
   });
 
-  function refreshColor() { renderHouseList(); if (!$("markupEditor").hidden) scheduleDraw(); }
+  var custIndex = -1;
+  var custSplit = 1;
+  var custZoom = { scale: 1, x: 0, y: 0 };
+  var custBefore = null;
+  var custAfter = null;
+  var custPointers = {};
+  var custPinch = null;
+  var custDrag = null;
+
+  function customerAfter(photo) {
+    if (photo.aiImage && !aiOutdated(photo)) {
+      return loadImage(photo.aiImage).then(function (image) {
+        var canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        canvas.getContext("2d").drawImage(image, 0, 0);
+        return canvas;
+      });
+    }
+    return renderPhotoCanvas(photo, true);
+  }
+
+  function fitCustomer() {
+    var stage = $("customerStage");
+    var canvas = $("customerCanvas");
+    if (!stage || !canvas || !custAfter) return;
+    var rect = stage.getBoundingClientRect();
+    var ratio = Math.min(2, window.devicePixelRatio || 1);
+    canvas.width = Math.max(1, Math.round(rect.width * ratio));
+    canvas.height = Math.max(1, Math.round(rect.height * ratio));
+    var sx = canvas.width / custAfter.width;
+    var sy = canvas.height / custAfter.height;
+    custZoom.scale = Math.min(sx, sy);
+    custZoom.x = (canvas.width - custAfter.width * custZoom.scale) / 2;
+    custZoom.y = (canvas.height - custAfter.height * custZoom.scale) / 2;
+  }
+
+  function drawCustomer() {
+    var canvas = $("customerCanvas");
+    if (!canvas || !custAfter || !custBefore) return;
+    var ctx = canvas.getContext("2d");
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(custZoom.scale, 0, 0, custZoom.scale, custZoom.x, custZoom.y);
+    ctx.drawImage(custAfter, 0, 0);
+    var splitX = custSplit * custAfter.width;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, splitX, custAfter.height);
+    ctx.clip();
+    ctx.drawImage(custBefore, 0, 0, custAfter.width, custAfter.height);
+    ctx.restore();
+    var lineX = custZoom.x + splitX * custZoom.scale;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(lineX, 0);
+    ctx.lineTo(lineX, canvas.height);
+    ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.arc(lineX, canvas.height / 2, 16, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function setCustomerMode(mode) {
+    custSplit = mode === "before" ? 1 : 0;
+    document.querySelectorAll("#customerToggle button").forEach(function (b) {
+      b.classList.toggle("on", b.dataset.cust === mode);
+    });
+    drawCustomer();
+  }
+
+  function openCustomerView(index) {
+    var photo = houses[index];
+    if (!photo || !$("customerView")) return;
+    custIndex = index;
+    $("customerView").hidden = false;
+    var note = $("customerNote");
+    if (note) {
+      note.hidden = !photo.aiError;
+      note.textContent = photo.aiError || "";
+    }
+    Promise.all([
+      renderPhotoCanvas(photo, false),
+      customerAfter(photo)
+    ]).then(function (pair) {
+      if (custIndex !== index) return;
+      custBefore = pair[0];
+      custAfter = pair[1];
+      custSplit = 0;
+      document.querySelectorAll("#customerToggle button").forEach(function (b) {
+        b.classList.toggle("on", b.dataset.cust === "after");
+      });
+      fitCustomer();
+      drawCustomer();
+    });
+  }
+
+  function closeCustomerView() {
+    custIndex = -1;
+    if ($("customerView")) $("customerView").hidden = true;
+    renderHouseList();
+  }
+
+  function customerPoint(ev) {
+    var canvas = $("customerCanvas");
+    var rect = canvas.getBoundingClientRect();
+    var ratio = canvas.width / rect.width;
+    return { x: (ev.clientX - rect.left) * ratio, y: (ev.clientY - rect.top) * ratio };
+  }
+
+  if ($("customerToggle")) $("customerToggle").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button[data-cust]") : null;
+    if (btn) setCustomerMode(btn.dataset.cust);
+  });
+  if ($("customerSaveBtn")) $("customerSaveBtn").addEventListener("click", function () {
+    persistHouses().then(closeCustomerView);
+  });
+  if ($("customerEditBtn")) $("customerEditBtn").addEventListener("click", function () {
+    var index = custIndex;
+    closeCustomerView();
+    if (index >= 0) openEditor(index);
+  });
+  if ($("customerSideBtn")) $("customerSideBtn").addEventListener("click", function () {
+    closeCustomerView();
+    showHouseSheet();
+  });
+  if ($("customerTextBtn")) $("customerTextBtn").addEventListener("click", function () {
+    var photo = houses[custIndex];
+    if (!photo) return;
+    customerAfter(photo).then(function (canvas) {
+      canvas.toBlob(function (blob) {
+        if (!blob) return;
+        var file = new File([blob], "Delux-Preview-" + (photo.label || "Front") + ".jpg", { type: "image/jpeg" });
+        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: "Your new gutters" }).catch(function () {});
+        } else if (D.downloadBlob) {
+          D.downloadBlob(blob, file.name);
+        }
+      }, "image/jpeg", 0.86);
+    });
+  });
+  if ($("customerStage")) {
+    $("customerStage").addEventListener("pointerdown", function (ev) {
+      $("customerStage").setPointerCapture(ev.pointerId);
+      custPointers[ev.pointerId] = customerPoint(ev);
+      var ids = Object.keys(custPointers);
+      if (ids.length === 2) {
+        var a = custPointers[ids[0]];
+        var b = custPointers[ids[1]];
+        custPinch = { dist: hypot(a.x - b.x, a.y - b.y), scale: custZoom.scale, x: custZoom.x, y: custZoom.y };
+        custDrag = null;
+        return;
+      }
+      custDrag = { x: ev.clientX, y: ev.clientY, split: custSplit, panX: custZoom.x, panY: custZoom.y, moved: false };
+    });
+    $("customerStage").addEventListener("pointermove", function (ev) {
+      if (!custPointers[ev.pointerId]) return;
+      custPointers[ev.pointerId] = customerPoint(ev);
+      var ids = Object.keys(custPointers);
+      if (custPinch && ids.length === 2 && custAfter) {
+        var a = custPointers[ids[0]];
+        var b = custPointers[ids[1]];
+        var dist = hypot(a.x - b.x, a.y - b.y);
+        var next = Math.max(0.6, Math.min(4, custPinch.scale * (dist / Math.max(1, custPinch.dist))));
+        var cx = (a.x + b.x) / 2;
+        var cy = (a.y + b.y) / 2;
+        custZoom.x = cx - (cx - custPinch.x) * (next / custPinch.scale);
+        custZoom.y = cy - (cy - custPinch.y) * (next / custPinch.scale);
+        custZoom.scale = next;
+        drawCustomer();
+        return;
+      }
+      if (!custDrag || !custAfter) return;
+      var canvas = $("customerCanvas");
+      var rect = canvas.getBoundingClientRect();
+      var dx = ev.clientX - custDrag.x;
+      if (Math.abs(dx) > 4) custDrag.moved = true;
+      if (custZoom.scale > Math.min(canvas.width / custAfter.width, canvas.height / custAfter.height) * 1.05) {
+        var ratio = canvas.width / rect.width;
+        custZoom.x = custDrag.panX + dx * ratio;
+        custZoom.y = custDrag.panY + (ev.clientY - custDrag.y) * ratio;
+        drawCustomer();
+        return;
+      }
+      var imgLeft = custZoom.x;
+      var imgW = custAfter.width * custZoom.scale;
+      var px = customerPoint(ev).x;
+      custSplit = Math.max(0, Math.min(1, (px - imgLeft) / Math.max(1, imgW)));
+      drawCustomer();
+    });
+    function endCust(ev) {
+      delete custPointers[ev.pointerId];
+      if (Object.keys(custPointers).length < 2) custPinch = null;
+      if (!Object.keys(custPointers).length) custDrag = null;
+    }
+    $("customerStage").addEventListener("pointerup", endCust);
+    $("customerStage").addEventListener("pointercancel", endCust);
+  }
+
+  function refreshColor() { renderHouseList(); if (!$("markupEditor").hidden) scheduleDraw(); if ($("customerView") && !$("customerView").hidden) openCustomerView(custIndex); }
   $("custColor").addEventListener("input", refreshColor);
   $("colorChips").addEventListener("click", function () { setTimeout(refreshColor, 0); });
 

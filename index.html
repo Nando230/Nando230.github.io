@@ -27,7 +27,8 @@
     <small id="dueStripSub">Tap to open follow-ups</small>
   </button>
 
-  <section class="formula" aria-label="Pricing formula">
+  <button type="button" class="formula-chip" id="formulaToggle" aria-expanded="false" aria-controls="formulaCard">Pricing</button>
+  <section class="formula" id="formulaCard" hidden aria-label="Pricing formula">
     <div>
       <div class="big">Gutter + corners + drops × 11</div>
       <div class="sub" id="formulaSub">6″ seamless · corners internal only · downspout 11 ft (two-story 22 ft)</div>
@@ -349,25 +350,20 @@
 
     <section class="approve-box" aria-label="House preview">
       <h2>House preview</h2>
-      <p class="hint">Photograph each side, then mark where the new gutters and downspouts go. This does not change the price.</p>
-      <div class="side-row" id="houseSideRow">
-        <button type="button" data-side="Front" class="on">Front</button>
-        <button type="button" data-side="Left">Left</button>
-        <button type="button" data-side="Right">Right</button>
-        <button type="button" data-side="Back">Back</button>
-      </div>
-      <div class="photo-pick">
-        <label class="filebtn">Take photo<input id="houseInput" type="file" accept="image/*" capture="environment" /></label>
-        <label class="filebtn">From gallery<input id="houseGallery" type="file" accept="image/*" multiple /></label>
-      </div>
-      <div class="lang-toggle" id="previewToggle" role="group" aria-label="Before or after">
-        <button type="button" data-view="before">Before</button>
-        <button type="button" data-view="after" class="on">After</button>
-      </div>
+      <button type="button" class="house-show" id="houseShowBtn">Show customer their new gutters</button>
+      <input id="houseInput" type="file" accept="image/*" capture="environment" hidden />
+      <input id="houseGallery" type="file" accept="image/*" hidden />
       <div id="houseList" class="house-list"></div>
-      <p class="hint" id="aiHouseHint">Make it real stays off until the AI render URL and access code are set in Settings.</p>
     </section>
+    <div class="house-sheet" id="houseSheet" hidden>
+      <div class="house-sheet-card">
+        <button type="button" id="houseCamBtn">Camera</button>
+        <button type="button" id="houseGalBtn">Gallery</button>
+        <button type="button" class="house-sheet-cancel" id="houseSheetCancel">Cancel</button>
+      </div>
+    </div>
     <div class="ai-progress" id="aiProgress" hidden>
+      <canvas id="aiProgressCanvas"></canvas>
       <div class="ai-progress-card">
         <b>Making it real…</b>
         <p>This usually takes 10–30 seconds. The drawing stays saved if you cancel.</p>
@@ -377,47 +373,79 @@
 
     <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
-        <button type="button" id="markupDoneBtn">Done</button>
-        <b id="markupTitle">Mark gutters</b>
-      </div>
-      <p class="markup-mode" id="markupMode">Mode: GUTTERS — two taps make one separate run</p>
-      <div class="markup-tools" id="markupTools">
-        <button type="button" data-tool="gutter" class="on">GUTTERS</button>
-        <button type="button" data-tool="down">DOWNSPOUTS</button>
-        <button type="button" data-tool="select">SELECT</button>
-      </div>
-      <div class="markup-opts">
-        <button type="button" id="markupSnapBtn" class="on">Snap level</button>
-        <button type="button" id="markupSnapGroundBtn">Snap ground</button>
-        <button type="button" id="markupLightBtn">Light: Auto</button>
+        <button type="button" id="markupFineBtn">Fine-tune</button>
+        <b id="markupTitle">Front</b>
+        <button type="button" id="markupUndoBtn">Undo</button>
       </div>
       <div class="markup-stage" id="markupStage">
         <canvas id="markupCanvas"></canvas>
         <canvas id="markupLoupe" width="236" height="236" hidden></canvas>
+        <p class="markup-hint-overlay" id="markupHintOverlay" hidden>Tap both ends of a gutter.</p>
       </div>
-      <div class="markup-actions">
-        <button type="button" id="markupUndoBtn">Undo</button>
-        <button type="button" id="markupRedoBtn">Redo</button>
-        <button type="button" id="markupDelBtn">Delete</button>
-        <button type="button" id="markupFlipBtn">Flip</button>
-        <button type="button" id="markupExtendBtn">Extend</button>
+      <div class="markup-tools" id="markupTools">
+        <button type="button" data-tool="gutter" class="on">Gutters</button>
+        <button type="button" data-tool="down" id="markupDownBtn" hidden>Downspouts</button>
       </div>
-      <div class="markup-nudge" id="markupNudge" hidden>
-        <button type="button" data-nudge="left" aria-label="Nudge left">◀</button>
-        <button type="button" data-nudge="up" aria-label="Nudge up">▲</button>
-        <button type="button" data-nudge="down" aria-label="Nudge down">▼</button>
-        <button type="button" data-nudge="right" aria-label="Nudge right">▶</button>
+      <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
+      <div class="markup-fine" id="markupFine" hidden>
+        <div class="side-row" id="houseSideRow">
+          <button type="button" data-side="Front" class="on">Front</button>
+          <button type="button" data-side="Left">Left</button>
+          <button type="button" data-side="Right">Right</button>
+          <button type="button" data-side="Back">Back</button>
+        </div>
+        <div class="markup-tools">
+          <button type="button" data-tool="select">Move marks</button>
+        </div>
+        <div class="markup-opts">
+          <button type="button" id="markupSnapBtn" class="on">Snap level</button>
+          <button type="button" id="markupSnapGroundBtn">Snap ground</button>
+          <button type="button" id="markupLightBtn">Light: Auto</button>
+        </div>
+        <div class="markup-actions">
+          <button type="button" id="markupRedoBtn">Redo</button>
+          <button type="button" id="markupDelBtn">Delete</button>
+          <button type="button" id="markupFlipBtn">Flip</button>
+          <button type="button" id="markupExtendBtn">Extend</button>
+        </div>
+        <div class="markup-nudge" id="markupNudge" hidden>
+          <button type="button" data-nudge="left" aria-label="Nudge left">◀</button>
+          <button type="button" data-nudge="up" aria-label="Nudge up">▲</button>
+          <button type="button" data-nudge="down" aria-label="Nudge down">▼</button>
+          <button type="button" data-nudge="right" aria-label="Nudge right">▶</button>
+        </div>
+        <div class="markup-length" id="markupLength" hidden>
+          <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
+          <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
+          <button type="button" id="markupGroundReset">Reset to ground</button>
+        </div>
+        <div class="markup-sliders" id="markupSliders" hidden>
+          <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
+          <label id="markupTiltWrap">Tilt <input id="markupTilt" type="range" min="-100" max="100" value="0" /></label>
+        </div>
+        <p class="markup-mode" id="markupMode" hidden></p>
+        <p class="hint" id="markupHint" hidden></p>
       </div>
-      <div class="markup-length" id="markupLength" hidden>
-        <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
-        <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
-        <button type="button" id="markupGroundReset">Reset to ground</button>
+    </div>
+
+    <div class="customer-view" id="customerView" hidden>
+      <div class="customer-stage" id="customerStage">
+        <canvas id="customerCanvas"></canvas>
+        <img class="customer-logo" src="img/logo.png" alt="" />
+        <p class="customer-note" id="customerNote" hidden></p>
       </div>
-      <div class="markup-sliders" id="markupSliders" hidden>
-        <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
-        <label id="markupTiltWrap">Tilt <input id="markupTilt" type="range" min="-100" max="100" value="0" /></label>
+      <div class="customer-bar">
+        <div class="customer-toggle" id="customerToggle">
+          <button type="button" data-cust="before">Before</button>
+          <button type="button" data-cust="after" class="on">After</button>
+        </div>
+        <button type="button" class="customer-text" id="customerTextBtn">Text to customer</button>
+        <div class="customer-actions">
+          <button type="button" id="customerSaveBtn">Add to estimate</button>
+          <button type="button" id="customerEditBtn">Edit marks</button>
+          <button type="button" id="customerSideBtn">Another side</button>
+        </div>
       </div>
-      <p class="hint" id="markupHint">Each pair of taps is its own gutter. Use SELECT to move, resize, or flip.</p>
     </div>
 
     <div id="photoPage" class="photo-page" hidden aria-hidden="true">

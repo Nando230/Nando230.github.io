@@ -60,7 +60,7 @@ if ("serviceWorker" in navigator) {
   var SEQ_KEY = "delux-gutter-seq-v1";
   var SAVED_TTL = EXPIRE_DAYS * 24 * 60 * 60 * 1000;
 
-  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false, lastLang: "en", zelleTo: "", cardLink: "", aiUrl: "", aiCode: "" };
+  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false, lastLang: "en", zelleTo: "", cardLink: "", aiUrl: "", aiCode: "", formulaOpen: false };
   var clamp = function (n, lo, hi) { return Math.min(hi, Math.max(lo, n)); };
   var settings = loadSettings();
 
@@ -201,6 +201,7 @@ if ("serviceWorker" in navigator) {
     s.cardLink = String(s.cardLink || "");
     s.aiUrl = String(s.aiUrl || "");
     s.aiCode = String(s.aiCode || "");
+    s.formulaOpen = !!s.formulaOpen;
     return s;
   }
   function saveSettings() {
@@ -1749,6 +1750,20 @@ if ("serviceWorker" in navigator) {
     });
   });
   $("settingsBtn").addEventListener("click", fillAiSettings);
+  function applyFormulaOpen() {
+    var open = !!settings.formulaOpen;
+    if ($("formulaCard")) $("formulaCard").hidden = !open;
+    if ($("formulaToggle")) {
+      $("formulaToggle").setAttribute("aria-expanded", String(open));
+      $("formulaToggle").textContent = open ? "Hide pricing" : "Pricing";
+    }
+  }
+  applyFormulaOpen();
+  if ($("formulaToggle")) $("formulaToggle").addEventListener("click", function () {
+    settings.formulaOpen = !settings.formulaOpen;
+    saveSettings();
+    applyFormulaOpen();
+  });
 
   /* --- settings / backup --- */
   function setRate7(v) {
@@ -1828,6 +1843,7 @@ if ("serviceWorker" in navigator) {
           saveSettings();
           $("rate7").value = settings.rate7;
           fillAiSettings();
+          applyFormulaOpen();
           refreshDefaultDisc();
         }
         if (data.seq) {
