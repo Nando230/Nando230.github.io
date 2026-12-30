@@ -372,19 +372,31 @@
         <button type="button" id="markupDoneBtn">Done</button>
         <b id="markupTitle">Mark gutters</b>
       </div>
+      <p class="markup-mode" id="markupMode">Mode: GUTTERS — two taps make one separate run</p>
       <div class="markup-tools" id="markupTools">
         <button type="button" data-tool="gutter" class="on">GUTTERS</button>
         <button type="button" data-tool="down">DOWNSPOUTS</button>
+        <button type="button" data-tool="select">SELECT</button>
+      </div>
+      <div class="markup-opts">
+        <button type="button" id="markupSnapBtn" class="on">Snap level</button>
       </div>
       <div class="markup-stage" id="markupStage">
         <canvas id="markupCanvas"></canvas>
+        <canvas id="markupLoupe" width="236" height="236" hidden></canvas>
       </div>
       <div class="markup-actions">
         <button type="button" id="markupUndoBtn">Undo</button>
+        <button type="button" id="markupRedoBtn">Redo</button>
         <button type="button" id="markupDelBtn">Delete</button>
-        <button type="button" id="markupDoneBtn2">Finish run</button>
+        <button type="button" id="markupFlipBtn">Flip</button>
+        <button type="button" id="markupExtendBtn">Extend</button>
       </div>
-      <p class="hint" id="markupHint">Tap the start and end of the roof edge. Tap again to go around a corner.</p>
+      <div class="markup-sliders" id="markupSliders" hidden>
+        <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
+        <label id="markupTiltWrap">Tilt <input id="markupTilt" type="range" min="-100" max="100" value="0" /></label>
+      </div>
+      <p class="hint" id="markupHint">Each pair of taps is its own gutter. Use SELECT to move, resize, or flip.</p>
     </div>
 
     <div id="photoPage" class="photo-page" hidden aria-hidden="true">
