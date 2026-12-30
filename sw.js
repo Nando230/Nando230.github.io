@@ -1,11 +1,12 @@
 /* Delux Gutters offline cache. Bump CACHE when shipping a new version. */
-var CACHE = "delux-gutters-v3";
+var CACHE = "delux-gutters-v4";
 var ASSETS = [
   "./",
   "./index.html",
   "./app.css",
   "./app.js",
   "./field.js",
+  "./preview.js",
   "./manifest.json",
   "./vendor/leaflet/leaflet.css",
   "./vendor/leaflet/leaflet.js",
