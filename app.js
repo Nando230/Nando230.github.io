@@ -52,7 +52,7 @@ if ("serviceWorker" in navigator) {
 (function () {
   "use strict";
 
-  var DROP_FT = 11, MAX_DISC = 7, EXPIRE_DAYS = 30;
+  var DROP_FT = 11, MAX_DISC = 7, EXPIRE_DAYS = 60;
   var SAVED_KEY = "delux-gutter-estimates-v1";
   var DRAFT_KEY = "delux-gutter-draft-v1";
   var SETTINGS_KEY = "delux-gutter-settings-v1";
@@ -874,15 +874,22 @@ if ("serviceWorker" in navigator) {
     fillCustFields();
     render();
   });
-  $("resetBtn").addEventListener("click", requestNewCustomer);
   $("newCustBtn").addEventListener("click", requestNewCustomer);
 
   function jumpCustomer() {
     $("sheetCard").scrollIntoView({ behavior: "smooth", block: "start" });
     setTimeout(function () { $("custName").focus({ preventScroll: true }); }, 450);
   }
-  $("nextCustBtn").addEventListener("click", jumpCustomer);
-  $("barNextBtn").addEventListener("click", jumpCustomer);
+  function bindOverflow(btnId, menuId) {
+    var btn = $(btnId), menu = $(menuId);
+    if (!btn || !menu) return;
+    btn.addEventListener("click", function () {
+      menu.hidden = !menu.hidden;
+      btn.setAttribute("aria-expanded", String(!menu.hidden));
+    });
+  }
+  bindOverflow("sheetMoreBtn", "sheetMore");
+  bindOverflow("scheduleMoreBtn", "scheduleMore");
   $("barSheetBtn").addEventListener("click", function () {
     $("sheetCard").scrollIntoView({ behavior: "smooth", block: "start" });
     if (!cust.name.trim()) setTimeout(function () { $("custName").focus({ preventScroll: true }); }, 450);
@@ -1292,7 +1299,7 @@ if ("serviceWorker" in navigator) {
     if (!persistSaved(list)) return;
     armedDelete = null;
     renderSaved();
-    savedMsg("Saved — unsold quotes expire in 30 days. Find it under Saved / Callbacks.");
+    savedMsg("Saved — unsold quotes expire in 60 days. Find it under Saved / Callbacks.");
     saveDraft();
     renderSheet(c);
     if (window.deluxAfterSave) window.deluxAfterSave(loadedId);
@@ -1420,9 +1427,10 @@ if ("serviceWorker" in navigator) {
                  '<a class="act-text" href="sms:' + tel.replace("tel:", "") + "?&body=" + encodeURIComponent(msg) + '">Text</a>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-saved-act="load" data-id="' + e.id + '">Load</button>' +
-          '<button type="button" class="act-copy" data-saved-act="copy" data-id="' + e.id + '">Copy text</button>' +
+          '<button type="button" class="overflow-btn" data-saved-more="' + e.id + '" aria-expanded="false">More</button>' +
         "</div>" +
-        '<div class="saved-status-row">' +
+        '<div class="overflow-menu" id="savedMore-' + e.id + '" hidden>' +
+          '<button type="button" class="act-copy" data-saved-act="copy" data-id="' + e.id + '">Copy text</button>' +
           '<button type="button" data-saved-act="sold" data-id="' + e.id + '"' + (e.status === "sold" ? ' class="on"' : "") + ">Mark sold</button>" +
           '<button type="button" data-saved-act="not" data-id="' + e.id + '"' + (e.status === "not" ? ' class="on"' : "") + ">Not interested</button>" +
           '<button type="button" data-saved-act="later" data-id="' + e.id + '"' + (e.status === "later" ? ' class="on"' : "") + ">Callback later</button>" +
@@ -1468,6 +1476,15 @@ if ("serviceWorker" in navigator) {
     renderSaved();
   });
   $("savedList").addEventListener("click", function (ev) {
+    var more = ev.target.closest ? ev.target.closest("button[data-saved-more]") : null;
+    if (more) {
+      var menu = document.getElementById("savedMore-" + more.dataset.savedMore);
+      if (menu) {
+        menu.hidden = !menu.hidden;
+        more.setAttribute("aria-expanded", String(!menu.hidden));
+      }
+      return;
+    }
     var btn = ev.target.closest ? ev.target.closest("button[data-saved-act]") : null;
     if (!btn) return;
     var list = loadSaved();
@@ -1643,6 +1660,9 @@ if ("serviceWorker" in navigator) {
                  '<a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-lead-act="quote" data-id="' + e.id + '">Make quote</button>' +
+          '<button type="button" class="overflow-btn" data-lead-more="' + e.id + '" aria-expanded="false">More</button>' +
+        "</div>" +
+        '<div class="overflow-menu" id="leadMore-' + e.id + '" hidden>' +
           '<button type="button" class="act-copy" data-lead-act="schedule" data-id="' + e.id + '">Schedule</button>' +
           '<button type="button" class="act-copy del' + (armedLeadDelete === e.id ? " arm" : "") + '" data-lead-act="delete" data-id="' + e.id + '">' +
             (armedLeadDelete === e.id ? "Tap again" : "Delete") + "</button>" +
@@ -1685,6 +1705,15 @@ if ("serviceWorker" in navigator) {
         }
       });
       persistLeads(list);
+    }
+    var moreLead = ev.target.closest ? ev.target.closest("button[data-lead-more]") : null;
+    if (moreLead) {
+      var leadMenu = document.getElementById("leadMore-" + moreLead.dataset.leadMore);
+      if (leadMenu) {
+        leadMenu.hidden = !leadMenu.hidden;
+        moreLead.setAttribute("aria-expanded", String(!leadMenu.hidden));
+      }
+      return;
     }
     var btn = ev.target.closest ? ev.target.closest("button[data-lead-act]") : null;
     if (!btn) return;

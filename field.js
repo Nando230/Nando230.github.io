@@ -540,10 +540,6 @@
     markStormTexted(person);
     window.location.href = href;
   });
-  $("stormSkipBtn").addEventListener("click", function () {
-    if (stormIndex < stormQueue.length - 1) stormIndex++;
-    renderStorm();
-  });
   $("stormNextBtn").addEventListener("click", function () {
     if (stormIndex < stormQueue.length - 1) stormIndex++;
     renderStorm();

@@ -61,7 +61,6 @@
   <div id="toolsDrawer" hidden>
     <div class="navrow">
       <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
-      <button type="button" id="jobsNavBtn">Jobs<span class="badge" id="jobsNavBadge">0</span></button>
       <button type="button" id="statsBtn">Stats</button>
     </div>
     <div class="navrow">
@@ -170,7 +169,6 @@
     </button>
     <p class="warn" id="smallWarn">Small jobs run higher per foot on the owner’s sheets (about $9/combined ft — there’s a minimum-job effect). Don’t lock in the $7 rate on a small job; confirm the minimum before you quote a final total.</p>
 
-    <button type="button" class="next-cust" id="nextCustBtn">Next: customer</button>
   </section>
 
   <section class="card" aria-label="Lanai screen">
@@ -379,9 +377,12 @@
       </div>
       <button type="button" class="save-est" id="saveScheduleBtn">Save schedule</button>
       <div class="job-actions" id="scheduleActions" hidden>
-        <button type="button" id="jobIcsBtn">Add to my calendar</button>
-        <a id="jobGoogleBtn" href="#" target="_blank" rel="noopener">Google Calendar</a>
         <a id="jobConfirmBtn" href="#">Text customer confirmation</a>
+        <button type="button" class="overflow-btn" id="scheduleMoreBtn" aria-expanded="false" aria-controls="scheduleMore">More</button>
+        <div class="overflow-menu" id="scheduleMore" hidden>
+          <button type="button" id="jobIcsBtn">Add to my calendar</button>
+          <a id="jobGoogleBtn" href="#" target="_blank" rel="noopener">Google Calendar</a>
+        </div>
       </div>
       <p class="save-status" id="scheduleStatus" aria-live="polite"></p>
     </section>
@@ -461,7 +462,6 @@
         </div>
         <div class="markup-actions">
           <button type="button" id="markupRedoBtn">Redo</button>
-          <button type="button" id="markupDelBtn">Delete</button>
           <button type="button" id="markupExtendBtn">Extend</button>
         </div>
         <div class="markup-nudge" id="markupNudge" hidden>
@@ -493,7 +493,6 @@
         </div>
         <button type="button" class="customer-text" id="customerTextBtn">Text to customer</button>
         <div class="customer-actions">
-          <button type="button" id="customerSaveBtn">Add to estimate</button>
           <button type="button" id="customerEditBtn">Edit marks</button>
           <button type="button" id="customerSideBtn">Another side</button>
         </div>
@@ -511,17 +510,20 @@
 
     <div class="dl-row">
       <button type="button" class="dl-share" id="shareSheet">Share estimate</button>
-      <a class="dl-text" id="textCustomer" href="#">Text customer</a>
-      <button type="button" class="dl-copytext" id="copyTextBtn">Copy text</button>
-      <button type="button" class="dl-img" id="dlPng">Download Image</button>
-      <button type="button" class="dl-pdf" id="dlPdf">Download PDF</button>
+      <button type="button" class="overflow-btn" id="sheetMoreBtn" aria-expanded="false" aria-controls="sheetMore">More</button>
+      <div class="overflow-menu" id="sheetMore" hidden>
+        <a class="dl-text" id="textCustomer" href="#">Text customer</a>
+        <button type="button" class="dl-copytext" id="copyTextBtn">Copy text</button>
+        <button type="button" class="dl-img" id="dlPng">Download Image</button>
+        <button type="button" class="dl-pdf" id="dlPdf">Download PDF</button>
+      </div>
     </div>
     <p class="dl-status" id="dlStatus" aria-live="polite"></p>
   </section>
 
   <section class="card" id="savedCard" aria-label="Saved estimates and callbacks">
     <h2>Saved / Callbacks</h2>
-    <p class="hint">Unsold quotes expire after 30 days. Sold, scheduled, and completed jobs stay. Open callbacks first, newest on top.</p>
+    <p class="hint">Unsold quotes expire after 60 days. Sold, scheduled, and completed jobs stay. Open callbacks first, newest on top.</p>
     <input class="search" id="savedSearch" type="search" placeholder="Search name, phone, address" />
     <div class="saved-filters" id="savedFilters" role="group" aria-label="Filter saved estimates">
       <button type="button" data-filter="all" class="on" aria-pressed="true">All</button>
@@ -563,7 +565,6 @@
   </section>
 
   </div>
-  <button type="button" class="reset" id="resetBtn">+ New customer — clear everything</button>
   <p class="install">Keep it one tap away: open your browser menu and choose <b>Add to Home Screen</b>.</p>
 </main>
 
@@ -571,7 +572,6 @@
   <div class="in">
     <div><div class="cap" id="barCap">Grand total</div><div class="total" id="barTotal"></div></div>
     <div class="dep"><div class="cap">10% down</div><div class="amt" id="barDep"></div></div>
-    <button type="button" class="nextbtn" id="barNextBtn">Next<br />customer</button>
     <button type="button" class="sheetbtn" id="barSheetBtn">Estimate<br />Sheet</button>
   </div>
 </div>
@@ -772,7 +772,6 @@
     <p class="hint" id="stormProgress"></p>
     <div id="stormCard" class="lead-card"></div>
     <button type="button" class="save-est" id="stormSendBtn">Open text for this customer</button>
-    <button type="button" class="save-as-new" id="stormSkipBtn">Skip</button>
     <button type="button" class="save-as-new" id="stormNextBtn">Next customer</button>
   </div>
 </div>
