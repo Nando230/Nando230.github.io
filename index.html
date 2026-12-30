@@ -380,6 +380,7 @@
       </div>
       <div class="markup-opts">
         <button type="button" id="markupSnapBtn" class="on">Snap level</button>
+        <button type="button" id="markupSnapGroundBtn">Snap ground</button>
         <button type="button" id="markupLightBtn">Light: Auto</button>
       </div>
       <div class="markup-stage" id="markupStage">
@@ -398,6 +399,11 @@
         <button type="button" data-nudge="up" aria-label="Nudge up">▲</button>
         <button type="button" data-nudge="down" aria-label="Nudge down">▼</button>
         <button type="button" data-nudge="right" aria-label="Nudge right">▶</button>
+      </div>
+      <div class="markup-length" id="markupLength" hidden>
+        <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
+        <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
+        <button type="button" id="markupGroundReset">Reset to ground</button>
       </div>
       <div class="markup-sliders" id="markupSliders" hidden>
         <label>Size <input id="markupSize" type="range" min="50" max="200" value="100" /></label>
