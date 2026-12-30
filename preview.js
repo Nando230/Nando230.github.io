@@ -28,7 +28,7 @@
   var raf = 0;
   var sliderUndo = false;
   var TAP_SLOP = 12;
-  var HANDLE_PX = 24;
+  var HANDLE_PX = 22;
   var HIT_PX = 28;
   var SNAP_PX = 56;
   var MIN_DOWN_LEN = 0.025;
@@ -730,29 +730,31 @@
   }
 
   function drawHandles(ctx, photo, w, h) {
-    if (selected < 0 || !photo.markup[selected]) return;
-    var item = photo.markup[selected];
-    var r = handleRadiusImage(w, h);
-    function handle(x, y) {
+    var base = handleRadiusImage(w, h);
+    function handle(x, y, on) {
+      var r = on ? base : Math.max(9, base * 0.72);
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#fff";
       ctx.fill();
       ctx.lineWidth = Math.max(2.5, r * 0.18);
-      ctx.strokeStyle = "#e85d04";
+      ctx.strokeStyle = on ? "#d0121a" : "rgba(16,32,51,.85)";
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(x, y, Math.max(3, r * 0.28), 0, Math.PI * 2);
-      ctx.fillStyle = "#e85d04";
+      ctx.fillStyle = on ? "#d0121a" : "#102033";
       ctx.fill();
     }
-    if (item.type === "gutter") {
-      item.points.forEach(function (p) { handle(p.x * w, p.y * h); });
-    } else if (item.type === "down") {
-      var ends = downHandleNorm(item, photo, w, h);
-      handle(ends.top.x * w, ends.top.y * h);
-      handle(ends.bot.x * w, ends.bot.y * h);
-    }
+    (photo.markup || []).forEach(function (item, idx) {
+      var on = idx === selected;
+      if (item.type === "gutter" && item.points) {
+        item.points.forEach(function (p) { handle(p.x * w, p.y * h, on); });
+      } else if (item.type === "down") {
+        var ends = downHandleNorm(item, photo, w, h);
+        handle(ends.top.x * w, ends.top.y * h, on);
+        handle(ends.bot.x * w, ends.bot.y * h, on);
+      }
+    });
   }
 
   function drawMarkup(ctx, photo, w, h, color, opts) {
@@ -1219,21 +1221,14 @@
     var mode = $("markupMode");
     var hint = $("markupHint");
     if (!mode || !hint) return;
-    if (tool === "gutter") {
-      mode.textContent = pending
-        ? "Mode: GUTTERS — tap the other end of this run"
-        : "Mode: GUTTERS — two taps make one separate run";
-      hint.textContent = extending
-        ? "Extend: tap to add a corner to the selected run."
-        : "Each pair of taps is its own gutter. Use SELECT to move, resize, or flip.";
-    } else if (tool === "down") {
-      mode.textContent = "Mode: DOWNSPOUTS — tap a corner to place one";
-      hint.textContent = "The loupe shows the spot under your finger. Drag the Ground handle to set default length.";
+    if (tool === "down") {
+      mode.textContent = pendingDown ? "Tap where the downspout meets the ground." : "Tap the gutter, then tap the ground.";
+      hint.textContent = "Drag a downspout to move it. Drag the top along the gutter, or the bottom to change length.";
     } else {
-      mode.textContent = selected >= 0
-        ? "Mode: SELECT — drag to move, handles to resize"
-        : "Mode: SELECT — tap a gutter or downspout";
-      hint.textContent = "Drag the body to move. Drag the round handles to change length. −/+ Length nudges the bottom.";
+      mode.textContent = pending ? "Tap the other end of this gutter." : "Tap both ends of a gutter.";
+      hint.textContent = extending
+        ? "Tap to add a corner to the selected gutter."
+        : "Drag a mark to move it. Drag a round handle to stretch or shrink.";
     }
   }
 
@@ -1255,7 +1250,7 @@
     var downBtn = $("markupDownBtn");
     var photo = currentPhoto();
     var hasGutter = !!(photo && (photo.markup || []).some(function (m) { return m.type === "gutter"; }));
-    if (downBtn) downBtn.hidden = !hasGutter && tool !== "down";
+    if (downBtn) downBtn.hidden = false;
     var overlay = $("markupHintOverlay");
     if (overlay) {
       var seen = false;
@@ -1265,7 +1260,7 @@
         overlay.textContent = "Tap where the downspout meets the ground.";
       } else if (tool === "down") {
         overlay.hidden = false;
-        overlay.textContent = "Tap empty space near a gutter end, then tap the ground.";
+        overlay.textContent = "Tap the gutter, then tap the ground.";
       } else {
         overlay.textContent = "Tap both ends of a gutter.";
         overlay.hidden = seen || hasGutter || tool !== "gutter";
@@ -1306,10 +1301,10 @@
     var rect = canvas.getBoundingClientRect();
     var stage = $("markupStage").getBoundingClientRect();
     var ratio = canvas.width / rect.width;
-    var left = rect.left - stage.left + (view.x + nx * img.width * view.scale) / ratio + 16;
-    var top = rect.top - stage.top + (view.y + ny * img.height * view.scale) / ratio - 56;
+    var left = rect.left - stage.left + (view.x + nx * img.width * view.scale) / ratio + 18;
+    var top = rect.top - stage.top + (view.y + ny * img.height * view.scale) / ratio - 58;
     btn.hidden = false;
-    btn.style.left = Math.max(8, Math.min(stage.width - 84, left)) + "px";
+    btn.style.left = Math.max(8, Math.min(stage.width - 168, left)) + "px";
     btn.style.top = Math.max(8, Math.min(stage.height - 56, top)) + "px";
   }
   function deleteSelected() {
@@ -1419,10 +1414,6 @@
     }
     if (hit >= 0) {
       selectItem(hit);
-      return;
-    }
-    if (tool === "select") {
-      selectItem(-1);
       return;
     }
     if (tool === "gutter") {
@@ -1743,11 +1734,10 @@
   });
   $("markupDelBtn").addEventListener("click", deleteSelected);
   if ($("markupDeleteBtn")) $("markupDeleteBtn").addEventListener("click", deleteSelected);
-  if ($("markupTrash")) $("markupTrash").addEventListener("click", function (ev) {
-    ev.preventDefault();
-    ev.stopPropagation();
-    deleteSelected();
-  });
+  if ($("markupTrash")) {
+    $("markupTrash").addEventListener("pointerdown", function (ev) { ev.stopPropagation(); });
+    $("markupTrash").addEventListener("click", function (ev) { ev.stopPropagation(); });
+  }
   if ($("markupCloseBtn")) $("markupCloseBtn").addEventListener("click", requestClosePreview);
   if ($("customerCloseBtn")) $("customerCloseBtn").addEventListener("click", requestClosePreview);
   window.addEventListener("popstate", function () {

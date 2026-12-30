@@ -391,27 +391,24 @@
     <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
         <button type="button" id="markupCloseBtn" aria-label="Close">Close</button>
-        <button type="button" id="markupFineBtn">Fine-tune</button>
         <b id="markupTitle">Front</b>
-        <button type="button" id="markupUndoBtn">Undo</button>
+        <button type="button" id="markupFineBtn">More</button>
       </div>
       <div class="markup-stage" id="markupStage">
         <canvas id="markupCanvas"></canvas>
         <canvas id="markupLoupe" width="236" height="236" hidden></canvas>
         <p class="markup-hint-overlay" id="markupHintOverlay" hidden>Tap both ends of a gutter.</p>
-        <button type="button" id="markupTrash" hidden aria-label="Delete selected">Delete</button>
+        <div class="markup-float" id="markupTrash" hidden>
+          <button type="button" id="markupFlipBtn">Flip</button>
+          <button type="button" id="markupDeleteBtn">Delete</button>
+        </div>
       </div>
       <div class="markup-tools" id="markupTools">
-        <button type="button" data-tool="gutter" class="on">Gutters</button>
-        <button type="button" data-tool="down" id="markupDownBtn" hidden>Downspouts</button>
-      </div>
-      <div class="markup-length" id="markupLength" hidden>
-        <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
-        <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
-        <button type="button" id="markupGroundReset">Reset to ground</button>
+        <button type="button" data-tool="gutter" class="on">Gutter</button>
+        <button type="button" data-tool="down" id="markupDownBtn">Downspout</button>
       </div>
       <div class="markup-bottom">
-        <button type="button" class="markup-delete" id="markupDeleteBtn" disabled>Delete</button>
+        <button type="button" class="markup-undo" id="markupUndoBtn">Undo</button>
         <button type="button" class="markup-done" id="markupDoneBtn">Done</button>
       </div>
       <div class="markup-fine" id="markupFine" hidden>
@@ -421,8 +418,10 @@
           <button type="button" data-side="Right">Right</button>
           <button type="button" data-side="Back">Back</button>
         </div>
-        <div class="markup-tools">
-          <button type="button" data-tool="select">Move marks</button>
+        <div class="markup-length" id="markupLength" hidden>
+          <button type="button" data-length="shorter" aria-label="Shorten downspout">− Length</button>
+          <button type="button" data-length="longer" aria-label="Lengthen downspout">+ Length</button>
+          <button type="button" id="markupGroundReset">Reset to ground</button>
         </div>
         <div class="markup-opts">
           <button type="button" id="markupSnapBtn" class="on">Snap level</button>
@@ -432,7 +431,6 @@
         <div class="markup-actions">
           <button type="button" id="markupRedoBtn">Redo</button>
           <button type="button" id="markupDelBtn">Delete</button>
-          <button type="button" id="markupFlipBtn">Flip</button>
           <button type="button" id="markupExtendBtn">Extend</button>
         </div>
         <div class="markup-nudge" id="markupNudge" hidden>
