@@ -24,10 +24,12 @@
   var pinch = null;
   var gesture = null;
   var snapLevel = true;
+  var snapGround = false;
   var raf = 0;
   var sliderUndo = false;
   var TAP_SLOP = 12;
-  var HANDLE_PX = 14;
+  var HANDLE_PX = 28;
+  var MIN_DOWN_LEN = 0.025;
 
   var COLORS = {
     white: "#f3f3f1", bronze: "#6d4c35", black: "#1c1c1c",
@@ -35,6 +37,7 @@
   };
 
   try { snapLevel = localStorage.getItem(SNAP_KEY) !== "0"; } catch (e) {}
+  try { snapGround = localStorage.getItem("delux-preview-snap-ground") === "1"; } catch (e) {}
 
   function gutterColor() {
     var name = String((D.getCust() && D.getCust().color) || "White").trim().toLowerCase();
@@ -140,7 +143,8 @@
           topY: item.topY,
           botY: item.botY == null ? photo.groundY : item.botY,
           flip: !!item.flip,
-          size: item.size || 1
+          size: item.size || 1,
+          manualLen: item.manualLen !== false
         });
       }
     });
@@ -622,24 +626,47 @@
     }
   }
 
+  function handleRadiusImage(w, h) {
+    var canvas = $("markupCanvas");
+    var rect = canvas ? canvas.getBoundingClientRect() : null;
+    var ratio = rect && rect.width ? canvas.width / rect.width : 1;
+    var scale = view.scale || 1;
+    return Math.max(12, 15 * ratio / scale);
+  }
+
+  function downHandleNorm(item, photo, w, h) {
+    var bot = item.botY == null ? (photo.groundY == null ? 0.9 : photo.groundY) : item.botY;
+    var dir = item.flip ? -1 : 1;
+    var ox = downWidth(w, h, item, photo) * 0.42 / w;
+    return {
+      top: { x: item.x, y: item.topY },
+      bot: { x: item.x + dir * ox, y: bot }
+    };
+  }
+
   function drawHandles(ctx, photo, w, h) {
     if (selected < 0 || !photo.markup[selected]) return;
     var item = photo.markup[selected];
-    var r = Math.max(9, Math.min(w, h) * 0.018);
+    var r = handleRadiusImage(w, h);
     function handle(x, y) {
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = "#fff";
       ctx.fill();
-      ctx.lineWidth = Math.max(2, r * 0.22);
+      ctx.lineWidth = Math.max(2.5, r * 0.18);
       ctx.strokeStyle = "#e85d04";
       ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(x, y, Math.max(3, r * 0.28), 0, Math.PI * 2);
+      ctx.fillStyle = "#e85d04";
+      ctx.fill();
     }
     if (item.type === "gutter") {
       item.points.forEach(function (p) { handle(p.x * w, p.y * h); });
     } else if (item.type === "down") {
-      handle(item.x * w, item.topY * h);
-      handle(item.x * w + (item.flip ? -1 : 1) * downWidth(w, h, item, photo) * 0.42, (item.botY == null ? photo.groundY : item.botY) * h);
+      var ends = downHandleNorm(item, photo, w, h);
+      handle(ends.top.x * w, ends.top.y * h);
+      handle(ends.bot.x * w, ends.bot.y * h);
     }
   }
 
@@ -850,10 +877,9 @@
         }
       }
     } else if (item.type === "down") {
-      if (screenDist(pt, item.x, item.topY) <= HANDLE_PX) return { kind: "top" };
-      var bot = item.botY == null ? photo.groundY : item.botY;
-      var bx = item.x + (item.flip ? -1 : 1) * 0.012;
-      if (screenDist(pt, bx, bot) <= HANDLE_PX) return { kind: "bot" };
+      var ends = downHandleNorm(item, photo, img.width, img.height);
+      if (screenDist(pt, ends.top.x, ends.top.y) <= HANDLE_PX) return { kind: "top" };
+      if (screenDist(pt, ends.bot.x, ends.bot.y) <= HANDLE_PX) return { kind: "bot" };
     }
     return null;
   }
@@ -939,7 +965,7 @@
       mode.textContent = selected >= 0
         ? "Mode: SELECT — drag to move, handles to resize"
         : "Mode: SELECT — tap a gutter or downspout";
-      hint.textContent = "Flip changes the gutter face or the downspout kickout. Size is for near vs far walls.";
+      hint.textContent = "Drag the body to move. Drag the round handles to change length. −/+ Length nudges the bottom.";
     }
   }
 
@@ -955,6 +981,9 @@
     $("markupSliders").hidden = selected < 0;
     $("markupTiltWrap").hidden = !(item && item.type === "gutter");
     $("markupNudge").hidden = selected < 0;
+    $("markupLength").hidden = !(item && item.type === "down");
+    var snapGroundBtn = $("markupSnapGroundBtn");
+    if (snapGroundBtn) snapGroundBtn.classList.toggle("on", snapGround);
     var lightBtn = $("markupLightBtn");
     if (lightBtn && currentPhoto()) {
       var dir = currentPhoto().lightDir || "auto";
@@ -1027,6 +1056,7 @@
       x: clamp01(spot.x),
       topY: clamp01(spot.y),
       botY: photo.groundY == null ? 0.9 : photo.groundY,
+      manualLen: !snapGround,
       flip: false,
       size: 1
     });
@@ -1210,6 +1240,43 @@
     snapLevel = !snapLevel;
     try { localStorage.setItem(SNAP_KEY, snapLevel ? "1" : "0"); } catch (e) {}
     updateButtons();
+  });
+  $("markupSnapGroundBtn").addEventListener("click", function () {
+    snapGround = !snapGround;
+    try { localStorage.setItem("delux-preview-snap-ground", snapGround ? "1" : "0"); } catch (e) {}
+    updateButtons();
+  });
+  function changeDownLength(delta) {
+    var photo = currentPhoto();
+    var item = selected >= 0 && photo ? photo.markup[selected] : null;
+    if (!item || item.type !== "down" || !img) return;
+    var bot = item.botY == null ? photo.groundY : item.botY;
+    pushUndo();
+    item.botY = clamp01(Math.max(item.topY + MIN_DOWN_LEN, Math.min(1, bot + delta)));
+    item.manualLen = true;
+    persistHouses();
+    scheduleDraw();
+  }
+  $("markupLength").addEventListener("click", function (ev) {
+    var reset = ev.target.closest ? ev.target.closest("#markupGroundReset") : null;
+    var btn = ev.target.closest ? ev.target.closest("button[data-length]") : null;
+    var photo = currentPhoto();
+    var item = selected >= 0 && photo ? photo.markup[selected] : null;
+    if (!item || item.type !== "down") return;
+    if (reset) {
+      pushUndo();
+      item.botY = photo.groundY == null ? 0.9 : photo.groundY;
+      item.manualLen = false;
+      persistHouses();
+      scheduleDraw();
+      return;
+    }
+    if (!btn || !img) return;
+    var canvas = $("markupCanvas");
+    var rect = canvas.getBoundingClientRect();
+    var ratio = canvas.width / rect.width;
+    var step = (8 * ratio / view.scale) / img.height;
+    changeDownLength(btn.dataset.length === "shorter" ? -step : step);
   });
   $("markupLightBtn").addEventListener("click", function () {
     var photo = currentPhoto();
@@ -1408,18 +1475,13 @@
         if (item.points.length === 2) np = maybeLevel(other, np);
         item.points[idx] = np;
       } else if (item.type === "down" && gesture.handle.kind === "top") {
+        var botNow = item.botY == null ? photo.groundY : item.botY;
         item.x = clamp01(pt.x);
-        item.topY = clamp01(pt.y);
+        item.topY = clamp01(Math.min(pt.y, botNow - MIN_DOWN_LEN));
+        item.manualLen = true;
       } else if (item.type === "down" && gesture.handle.kind === "bot") {
-        var startBot = canvasPoint({ clientX: gesture.startX, clientY: gesture.startY });
-        if (Math.abs(pt.x - startBot.x) > Math.abs(pt.y - startBot.y) * 1.15) {
-          var origBot = JSON.parse(gesture.orig).markup[selected];
-          item.x = clamp01(origBot.x + (pt.x - startBot.x));
-          item.topY = clamp01(origBot.topY + (pt.y - startBot.y));
-          item.botY = clamp01((origBot.botY == null ? photo.groundY : origBot.botY) + (pt.y - startBot.y));
-        } else {
-          item.botY = clamp01(Math.max(item.topY + 0.04, pt.y));
-        }
+        item.botY = clamp01(Math.max(item.topY + MIN_DOWN_LEN, pt.y));
+        item.manualLen = true;
       }
       scheduleDraw();
       return;
