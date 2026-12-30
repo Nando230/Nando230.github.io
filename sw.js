@@ -3,13 +3,14 @@
    App shell (HTML/JS/CSS/manifest) is network-first with a 3s timeout,
    then cache fallback, so an online open gets the newest version.
    Fonts, images, and vendor libraries stay cache-first. */
-var CACHE = "delux-gutters-v17";
+var CACHE = "delux-gutters-v18";
 var SHELL_TIMEOUT_MS = 3000;
 var ASSETS = [
   "./",
   "./index.html",
   "./app.css",
   "./app.js",
+  "./address.js",
   "./quo.js",
   "./field.js",
   "./preview.js",

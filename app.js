@@ -841,7 +841,7 @@ if ("serviceWorker" in navigator) {
     loadedId = null;
     estimateNo = nextEstimateNo(false);
     $("runInput").value = ""; runStatus("");
-    cust.name = ""; cust.phone = ""; cust.addr = ""; cust.city = ""; cust.color = "White";
+    cust.name = ""; cust.phone = ""; cust.addr = ""; cust.city = ""; cust.lat = null; cust.lng = null; cust.color = "White";
     cust.date = todayIso();
     quoteLang = settings.lastLang === "es" ? "es" : "en";
     quoteSign = null;
@@ -921,7 +921,15 @@ if ("serviceWorker" in navigator) {
   });
   [["custName", "name"], ["custAddr", "addr"], ["custCity", "city"],
    ["custColor", "color"], ["custDate", "date"]].forEach(function (pair) {
-    $(pair[0]).addEventListener("input", function (e) { cust[pair[1]] = e.target.value; renderSheet(calc()); syncColorChips(); saveDraft(); });
+    $(pair[0]).addEventListener("input", function (e) {
+      cust[pair[1]] = e.target.value;
+      if (pair[1] === "addr" || pair[1] === "city") {
+        var pick = window.DeluxAddress && window.DeluxAddress.pick(pair[0] === "custAddr" ? "custAddr" : "");
+        if (pair[0] === "custAddr" && pick) { cust.lat = pick.lat; cust.lng = pick.lng; }
+        else if (pair[0] === "custAddr") { cust.lat = null; cust.lng = null; }
+      }
+      renderSheet(calc()); syncColorChips(); saveDraft();
+    });
   });
   $("custPhone").addEventListener("input", function (e) {
     var el = e.target, start = el.selectionStart;
@@ -1250,6 +1258,8 @@ if ("serviceWorker" in navigator) {
       lang: quoteLang,
       sign: quoteSign,
       cust: { name: cust.name.trim(), phone: cust.phone, addr: cust.addr, city: cust.city, color: cust.color, date: cust.date },
+      lat: cust.lat == null ? null : cust.lat,
+      lng: cust.lng == null ? null : cust.lng,
       state: {
         gutter: state.gutter, corners: state.corners, drops: state.drops, stories: state.stories,
         disc: state.disc, diff: state.diff, small: state.small, screenOn: state.screenOn,
@@ -1330,6 +1340,7 @@ if ("serviceWorker" in navigator) {
     $("runInput").value = ""; runStatus("");
     cust.name = e.cust.name || ""; cust.phone = e.cust.phone || "";
     cust.addr = e.cust.addr || ""; cust.city = e.cust.city || "";
+    cust.lat = e.lat == null ? null : e.lat; cust.lng = e.lng == null ? null : e.lng;
     cust.color = e.cust.color || "White"; cust.date = e.cust.date || cust.date;
     fillCustFields();
     render();
@@ -1767,6 +1778,8 @@ if ("serviceWorker" in navigator) {
       phone: formatPhone(phone, true),
       addr: addr,
       city: "",
+      lat: (window.DeluxAddress && window.DeluxAddress.pick("intakeAddr") && $("intakeAddr").value.trim() === window.DeluxAddress.pick("intakeAddr").full) ? window.DeluxAddress.pick("intakeAddr").lat : null,
+      lng: (window.DeluxAddress && window.DeluxAddress.pick("intakeAddr") && $("intakeAddr").value.trim() === window.DeluxAddress.pick("intakeAddr").full) ? window.DeluxAddress.pick("intakeAddr").lng : null,
       notes: notes,
       source: source,
       lang: intakeLang,
@@ -1925,6 +1938,8 @@ if ("serviceWorker" in navigator) {
       phone: formatPhone(obj.phone || "", true),
       addr: obj.addr || "",
       city: obj.city || "",
+      lat: obj.lat == null ? null : obj.lat,
+      lng: obj.lng == null ? null : obj.lng,
       notes: obj.notes || "",
       status: "new",
       followUp: obj.followUp || "",
@@ -1939,7 +1954,8 @@ if ("serviceWorker" in navigator) {
     var name = $("leadName").value.trim();
     var phone = $("leadPhone").value;
     if (!name && !phoneKey(phone)) { leadMsg("Add a name or phone first.", true); return; }
-    if (!addLead({ name: name, phone: phone, addr: $("leadAddr").value.trim(), city: $("leadCity").value.trim() })) {
+    var leadPick = window.DeluxAddress && window.DeluxAddress.pick("leadAddr");
+    if (!addLead({ name: name, phone: phone, addr: $("leadAddr").value.trim(), city: $("leadCity").value.trim(), lat: leadPick ? leadPick.lat : null, lng: leadPick ? leadPick.lng : null })) {
       leadMsg("That phone is already in the leads list.", true); return;
     }
     $("leadName").value = $("leadPhone").value = $("leadAddr").value = $("leadCity").value = "";
@@ -2040,6 +2056,9 @@ if ("serviceWorker" in navigator) {
           (due ? '<span class="chip-due' + (due === "today" ? " today" : "") + '">' + (due === "today" ? "Due today" : "Overdue") + "</span>" : "") +
         "</div></div>" +
         '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), e.addr, e.city].filter(Boolean).join(" · ")) + "</div>" +
+        '<div class="follow"><input type="text" data-lead-addr="' + e.id + '" placeholder="Address" value="' + escHtml(e.addr || "") + '" /></div>' +
+        '<div class="follow"><input type="text" data-lead-city="' + e.id + '" placeholder="City, State ZIP" value="' + escHtml(e.city || "") + '" /></div>' +
+        '<button type="button" class="addr-locate" data-lead-locate="' + e.id + '">Use my location</button>' +
         '<div class="saved-actions">' +
           (tel ? '<button type="button" class="act-call" data-lead-call="' + e.id + '">Call</button>' +
                  '<button type="button" class="act-text" data-lead-text="' + e.id + '">Text</button>'
@@ -2065,6 +2084,7 @@ if ("serviceWorker" in navigator) {
         (log ? '<div class="log">' + log + "</div>" : "") +
       "</div>";
     }).join("");
+    if (window.DeluxAddress && window.DeluxAddress.bindLeadInputs) window.DeluxAddress.bindLeadInputs();
     document.querySelectorAll("#leadList img[data-lead-photo]").forEach(function (img) {
       loadLeadPhoto(img.dataset.leadPhoto).then(function (src) {
         if (src) img.src = src;
@@ -2076,7 +2096,23 @@ if ("serviceWorker" in navigator) {
   $("leadList").addEventListener("change", function (ev) {
     var follow = ev.target.closest ? ev.target.closest("input[data-lead-follow]") : null;
     var note = ev.target.closest ? ev.target.closest("input[data-lead-note]") : null;
+    var addrInp = ev.target.closest ? ev.target.closest("input[data-lead-addr]") : null;
+    var cityInp = ev.target.closest ? ev.target.closest("input[data-lead-city]") : null;
     var list = loadLeads();
+    if (addrInp || cityInp) {
+      var leadId = (addrInp || cityInp).dataset.leadAddr || (addrInp || cityInp).dataset.leadCity;
+      var pick = window.DeluxAddress && window.DeluxAddress.pick(leadId);
+      list.forEach(function (e) {
+        if (e.id !== leadId) return;
+        if (addrInp) e.addr = addrInp.value.trim();
+        if (cityInp) e.city = cityInp.value.trim();
+        if (pick && addrInp) { e.lat = pick.lat; e.lng = pick.lng; }
+        else if (addrInp) { e.lat = null; e.lng = null; }
+        e.updatedAt = Date.now();
+      });
+      persistLeads(list);
+      return;
+    }
     if (follow) {
       list.forEach(function (e) { if (e.id === follow.dataset.leadFollow) { e.followUp = follow.value || ""; e.updatedAt = Date.now(); } });
       persistLeads(list); renderLeads();

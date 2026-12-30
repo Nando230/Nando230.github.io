@@ -78,6 +78,8 @@
       phone: cust.phone || "",
       addr: cust.addr || "",
       city: cust.city || "",
+      lat: e.lat == null ? null : e.lat,
+      lng: e.lng == null ? null : e.lng,
       lang: e.lang === "es" ? "es" : "en",
       schedule: e.schedule,
       size: st.size === 7 ? 7 : 6,
@@ -207,6 +209,14 @@
     }
     var entry = ensureCurrentEstimate();
     if (!entry) return;
+    if ($("jobAddr") && $("jobAddr").value.trim()) {
+      var cust = D.getCust();
+      cust.addr = $("jobAddr").value.trim();
+      if ($("custAddr")) $("custAddr").value = cust.addr;
+      var jobPick = window.DeluxAddress && window.DeluxAddress.pick("jobAddr");
+      cust.lat = jobPick ? jobPick.lat : cust.lat;
+      cust.lng = jobPick ? jobPick.lng : cust.lng;
+    }
     entry = saveScheduleToEstimate(entry, schedule);
     if (!entry) {
       $("scheduleStatus").textContent = "Could not save the schedule on this phone.";
@@ -463,8 +473,9 @@
   function jobCard(job) {
     var tel = D.telHref(job.phone);
     var addr = jobAddress(job);
-    var mapsApple = addr ? "https://maps.apple.com/?daddr=" + encodeURIComponent(addr) : "";
-    var mapsGoogle = addr ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(addr) : "";
+    var dest = (job.lat != null && job.lng != null) ? (job.lat + "," + job.lng) : addr;
+    var mapsApple = dest ? "https://maps.apple.com/?daddr=" + encodeURIComponent(dest) : "";
+    var mapsGoogle = dest ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest) : "";
     var remind = D.smsHref(job.phone, reminderText(job));
     return '<article class="lead-card job-card" data-job-open="' + esc(job.id) + '">' +
       '<div class="saved-top"><div class="saved-name">' + esc(job.name || "No name") + "</div>" +
@@ -565,6 +576,8 @@
     $("editJobTime").value = job.schedule.time || "08:00";
     $("editJobDuration").value = String(job.schedule.duration || 480);
     $("editJobCrew").value = job.schedule.notes || "";
+    if ($("editJobAddr")) $("editJobAddr").value = job.addr || "";
+    if ($("editJobCity")) $("editJobCity").value = job.city || "";
     $("jobEditCard").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -645,6 +658,17 @@
     var entry = findEstimate(editTarget.id);
     if (!entry) return;
     saveScheduleToEstimate(entry, schedule);
+    if ($("editJobAddr")) {
+      entry.cust = entry.cust || {};
+      entry.cust.addr = $("editJobAddr").value.trim();
+      entry.cust.city = $("editJobCity") ? $("editJobCity").value.trim() : (entry.cust.city || "");
+      var editPick = window.DeluxAddress && window.DeluxAddress.pick("editJobAddr");
+      entry.lat = editPick ? editPick.lat : null;
+      entry.lng = editPick ? editPick.lng : null;
+      var saved = D.loadSaved();
+      saved.forEach(function (row, i) { if (row.id === entry.id) saved[i] = entry; });
+      D.persistSaved(saved);
+    }
     $("jobEditCard").hidden = true;
     editTarget = null;
     renderCalendar();
@@ -782,6 +806,7 @@
 
   window.addEventListener("online", flushQueue);
   fillForm(currentScheduleRecord() && currentScheduleRecord().schedule);
+  if ($("jobAddr") && !$("jobAddr").value) $("jobAddr").value = (D.getCust() && D.getCust().addr) || "";
   renderBanner();
   flushQueue();
 })();

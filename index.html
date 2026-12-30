@@ -376,6 +376,7 @@
           </select>
         </div>
         <div><label for="jobCrew">Crew or notes</label><input id="jobCrew" type="text" placeholder="Optional" /></div>
+        <div class="full"><label for="jobAddr">Job address</label><input id="jobAddr" type="text" autocapitalize="words" placeholder="Street address" /></div>
       </div>
       <button type="button" class="save-est" id="saveScheduleBtn">Save schedule</button>
       <div class="job-actions" id="scheduleActions" hidden>
@@ -721,6 +722,8 @@
           </select>
         </div>
         <div class="full"><label for="editJobCrew">Crew or notes</label><input id="editJobCrew" type="text" /></div>
+        <div class="full"><label for="editJobAddr">Job address</label><input id="editJobAddr" type="text" autocapitalize="words" /></div>
+        <div class="full"><label for="editJobCity">City, State ZIP</label><input id="editJobCity" type="text" autocapitalize="words" /></div>
       </div>
       <button type="button" class="save-est" id="editJobSaveBtn">Save schedule</button>
       <button type="button" class="save-as-new" id="editJobCancelBtn">Close</button>
@@ -911,6 +914,7 @@
 </div>
 
 <script src="app.js"></script>
+<script src="address.js"></script>
 <script src="quo.js"></script>
 <script src="field.js"></script>
 <script src="preview.js"></script>
