@@ -1,11 +1,14 @@
 /* Delux Gutters offline cache. Bump CACHE when shipping a new version. */
-var CACHE = "delux-gutters-v2";
+var CACHE = "delux-gutters-v3";
 var ASSETS = [
   "./",
   "./index.html",
   "./app.css",
   "./app.js",
+  "./field.js",
   "./manifest.json",
+  "./vendor/leaflet/leaflet.css",
+  "./vendor/leaflet/leaflet.js",
   "./fonts/fonts.css",
   "./fonts/Archivo-italic-800.woff2",
   "./fonts/Archivo-italic-900.woff2",
@@ -55,6 +58,8 @@ self.addEventListener("activate", function (event) {
 
 self.addEventListener("fetch", function (event) {
   if (event.request.method !== "GET") return;
+  var url = event.request.url;
+  if (url.indexOf("tile.openstreetmap.org") >= 0 || url.indexOf("nominatim.openstreetmap.org") >= 0) return;
   event.respondWith(
     caches.match(event.request).then(function (cached) {
       var fetched = fetch(event.request).then(function (res) {
