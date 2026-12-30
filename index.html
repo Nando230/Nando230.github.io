@@ -15,8 +15,9 @@
 <link rel="icon" type="image/png" sizes="256x256" href="icons/icon-256.png" />
 <link rel="icon" type="image/png" sizes="512x512" href="icons/icon-512.png" />
 <title>Gutter Calculator</title>
-<link rel="stylesheet" href="fonts/fonts.css" />
-<link rel="stylesheet" href="app.css" />
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+  <link rel="stylesheet" href="app.css" />
 </head>
 <body>
 <main class="wrap">
@@ -40,6 +41,10 @@
     <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
     <button type="button" id="statsBtn">Stats</button>
     <button type="button" id="settingsBtn">Settings</button>
+  </div>
+  <div class="navrow navrow-2">
+    <button type="button" id="stormBtn">Storm texts</button>
+    <button type="button" id="mapBtn">Lead map</button>
   </div>
 
   <section class="card" aria-label="Measurements">
@@ -230,6 +235,10 @@
   <section class="card" id="sheetCard" aria-label="Customer estimate sheet">
     <h2>Customer estimate sheet</h2>
     <p class="hint">Name + phone, then Share. Prices fill in by themselves.</p>
+    <div class="lang-toggle" id="langToggle" role="group" aria-label="Customer language / Idioma">
+      <button type="button" data-lang="en" class="on" aria-pressed="true">English</button>
+      <button type="button" data-lang="es" aria-pressed="false">Español</button>
+    </div>
     <div class="cust-grid">
       <div><label for="custName">Customer name</label><input id="custName" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Customer name" /></div>
       <div><label for="custPhone">Phone</label><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="(555) 555-5555" /></div>
@@ -245,12 +254,12 @@
         <div class="s-top">
           <div class="s-logo"><img src="img/logo.png" alt="Delux Seamless Gutters — Gutter Install, Repair, Cleaning, Lanai Screen. +1 (407) 686-7931, +1 (689) 299-2190" /></div>
           <div class="s-head">
-            <div class="s-banner">ESTIMATE</div>
-            <div class="s-sub1">PROFESSIONAL GUTTER SERVICE</div>
+            <div class="s-banner" id="shBanner">ESTIMATE</div>
+            <div class="s-sub1" id="shSub1">PROFESSIONAL GUTTER SERVICE</div>
             <div class="s-sub2" id="shProjectHead">COMPLETE GUTTER INSTALLATION</div>
             <div class="s-meta">
-              <div class="row"><span class="k">ESTIMATE DATE:</span><span class="v" id="shDate"></span></div>
-              <div class="row"><span class="k">PROJECT TYPE:</span><span class="v" id="shProject">Gutters Installation</span></div>
+              <div class="row"><span class="k" id="shDateLab">ESTIMATE DATE:</span><span class="v" id="shDate"></span></div>
+              <div class="row"><span class="k" id="shTypeLab">PROJECT TYPE:</span><span class="v" id="shProject">Gutters Installation</span></div>
             </div>
           </div>
         </div>
@@ -260,31 +269,31 @@
           <div class="s-cust">
             <div class="s-gutter"><img src="img/gutter.png" alt="K-style gutter" id="shGutterImg" /></div>
             <div class="s-info">
-              <div class="row"><span class="k">CUSTOMER:</span><span class="v" id="shName">&nbsp;</span></div>
-              <div class="row"><span class="k">PHONE:</span><span class="v" id="shPhone">&nbsp;</span></div>
-              <div class="row"><span class="k">ADDRESS:</span><span class="v" id="shAddr">&nbsp;</span></div>
+              <div class="row"><span class="k" id="shNameLab">CUSTOMER:</span><span class="v" id="shName">&nbsp;</span></div>
+              <div class="row"><span class="k" id="shPhoneLab">PHONE:</span><span class="v" id="shPhone">&nbsp;</span></div>
+              <div class="row"><span class="k" id="shAddrLab">ADDRESS:</span><span class="v" id="shAddr">&nbsp;</span></div>
             </div>
           </div>
           <div class="s-scope">
             <ul class="s-bullets" id="shBullets"></ul>
             <div class="s-prices" id="shPrices">
-              <div class="s-reg" id="shRegBox"><div class="cap">REGULAR PRICE:</div><span class="amt"><span id="shRegular"></span><span class="s-strike" id="shStrike"></span></span></div>
-              <div class="s-disc" id="shDiscBox"><div class="cap">DISCOUNTED PRICE:</div><div class="amt" id="shDisc"></div></div>
-              <div class="s-total" id="shTotalBox" hidden><div class="cap">TOTAL PRICE:</div><div class="amt" id="shTotal"></div></div>
+              <div class="s-reg" id="shRegBox"><div class="cap" id="shRegCap">REGULAR PRICE:</div><span class="amt"><span id="shRegular"></span><span class="s-strike" id="shStrike"></span></span></div>
+              <div class="s-disc" id="shDiscBox"><div class="cap" id="shDiscCap">DISCOUNTED PRICE:</div><div class="amt" id="shDisc"></div></div>
+              <div class="s-total" id="shTotalBox" hidden><div class="cap" id="shTotalCap">TOTAL PRICE:</div><div class="amt" id="shTotal"></div></div>
             </div>
           </div>
         </div>
 
         <div class="s-pay">
-          <div class="s-paybar">PAYMENT TERMS</div>
+          <div class="s-paybar" id="shPayBar">PAYMENT TERMS</div>
           <ul>
-            <li><b>Deposit (10%):</b> <b id="shDeposit"></b> to schedule each project.</li>
-            <li><b>Balance (90%):</b> <b id="shBalance"></b> after completion of each installation.</li>
+            <li><b id="shDepLab">Deposit (10%):</b> <b id="shDeposit"></b> <span id="shDepTail">to schedule each project.</span></li>
+            <li><b id="shBalLab">Balance (90%):</b> <b id="shBalance"></b> <span id="shBalTail">after completion of each installation.</span></li>
           </ul>
         </div>
 
         <div class="s-accept" role="img" aria-label="We accept Visa, Mastercard, American Express, Discover and Zelle">
-          <span class="wa">WE ACCEPT</span><span class="div"></span>
+          <span class="wa" id="shAcceptLab">WE ACCEPT</span><span class="div"></span>
           <span class="visa">VISA</span>
           <span class="mc" aria-hidden="true"><i></i><i></i></span>
           <span class="amex">AMERICAN<br />EXPRESS</span>
@@ -292,19 +301,52 @@
           <span class="zelle">Zelle</span>
         </div>
 
-        <div class="s-nofee" id="shNoFee"><span class="chk">&#10003;</span><span>No credit card surcharge</span></div>
+        <div class="s-nofee" id="shNoFee"><span class="chk">&#10003;</span><span id="shNoFeeText">No credit card surcharge</span></div>
 
         <div class="s-warr">
           <div class="half">
             <div class="s-shield"><img src="img/shield.png" alt="" /></div>
-            <div class="wtxt"><div class="big">10 YEARS</div><div class="small">LABOR WARRANTY</div></div>
+            <div class="wtxt"><div class="big" id="shWarr1Big">10 YEARS</div><div class="small" id="shWarr1Small">LABOR WARRANTY</div></div>
           </div>
           <div class="half">
             <div class="s-shield"><img src="img/shield.png" alt="" /></div>
-            <div class="wtxt"><div class="big">20 YEARS</div><div class="small">MATERIAL WARRANTY</div><div class="small">THROUGH SUPPLY</div></div>
+            <div class="wtxt"><div class="big" id="shWarr2Big">20 YEARS</div><div class="small" id="shWarr2Small">MATERIAL WARRANTY</div><div class="small" id="shWarr2Small2">THROUGH SUPPLY</div></div>
           </div>
         </div>
+
+        <div class="s-sign" id="shSign" hidden>
+          <div class="s-sign-h" id="shSignHead">CUSTOMER APPROVAL</div>
+          <div class="s-sign-grid">
+            <div><span id="shSignNameLab">PRINTED NAME:</span> <b id="shSignName"></b></div>
+            <div><span id="shSignDateLab">DATE:</span> <b id="shSignDate"></b></div>
+          </div>
+          <div class="s-sign-imgwrap"><img id="shSignImg" alt="Customer signature" /></div>
+        </div>
       </div>
+    </div>
+
+    <section class="approve-box" aria-label="Customer signature">
+      <h2>Customer signature</h2>
+      <p class="hint">Hand him the phone. He signs with a finger to approve this estimate.</p>
+      <canvas id="signPad" width="640" height="220" aria-label="Signature pad"></canvas>
+      <div class="sign-actions">
+        <button type="button" id="signClearBtn">Clear</button>
+        <button type="button" id="signApproveBtn">Approve &amp; mark sold</button>
+      </div>
+      <a class="deposit-btn" id="depositSmsBtn" href="#">Text deposit request</a>
+      <p class="save-status" id="signStatus" aria-live="polite"></p>
+    </section>
+
+    <section class="approve-box" aria-label="Job photos">
+      <h2>Photos</h2>
+      <p class="hint">Take or attach problem-area photos. They stay on this phone and can go on PDF page 2.</p>
+      <label class="filebtn">Take / attach photo<input id="photoInput" type="file" accept="image/*" capture="environment" /></label>
+      <div id="photoList" class="photo-list"></div>
+    </section>
+
+    <div id="photoPage" class="photo-page" hidden aria-hidden="true">
+      <div class="photo-page-h" id="photoPageHead">JOB PHOTOS</div>
+      <div id="photoPageGrid"></div>
     </div>
 
     <button type="button" class="save-est" id="saveEstimateBtn">Save estimate for callback</button>
@@ -459,6 +501,31 @@
       </div>
     </section>
     <section class="card">
+      <h2>Zelle deposit</h2>
+      <p class="hint">Used in the deposit text after the customer signs. Leave blank until the owner gives the real Zelle name, phone, or email.</p>
+      <label class="setlab" for="zelleTo">Zelle recipient</label>
+      <input class="search" id="zelleTo" type="text" placeholder="Name, phone, or email" />
+      <label class="setlab" for="cardLink">Optional card payment link</label>
+      <input class="search" id="cardLink" type="url" placeholder="https://…" />
+      <button type="button" class="save-est" id="paySaveBtn">Save payment settings</button>
+      <p class="save-status" id="payStatus" aria-live="polite"></p>
+    </section>
+    <section class="card">
+      <h2>Storm text templates</h2>
+      <p class="hint">Used one customer at a time. Edit the wording anytime.</p>
+      <label class="setlab" for="stormTpl">Template</label>
+      <select class="search" id="stormTpl">
+        <option value="hurricane">Hurricane season prep</option>
+        <option value="rain">Heavy rain this week</option>
+        <option value="season">Florida rainy season</option>
+      </select>
+      <label class="setlab" for="stormEn">English</label>
+      <textarea class="paste" id="stormEn"></textarea>
+      <label class="setlab" for="stormEs">Español</label>
+      <textarea class="paste" id="stormEs"></textarea>
+      <button type="button" class="save-est" id="stormSaveBtn">Save templates</button>
+    </section>
+    <section class="card">
       <h2>Backup</h2>
       <p class="hint">Saved estimates and leads live only on this phone. Export a backup file, and restore it later without duplicating records.</p>
       <button type="button" class="save-est" id="backupBtn">Download backup</button>
@@ -469,8 +536,55 @@
   </div>
 </div>
 
+<div class="panel" id="stormPanel" hidden>
+  <div class="panel-in">
+    <div class="panel-top">
+      <button type="button" class="panel-back" data-close="stormPanel">Back</button>
+      <h2>Storm texts</h2>
+    </div>
+    <p class="hint">One customer at a time. No group texts. Language follows that quote or lead.</p>
+    <div class="saved-filters" id="stormTplPick">
+      <button type="button" data-tpl="hurricane" class="on">Hurricane prep</button>
+      <button type="button" data-tpl="rain">Heavy rain</button>
+      <button type="button" data-tpl="season">Rainy season</button>
+    </div>
+    <p class="hint" id="stormProgress"></p>
+    <div id="stormCard" class="lead-card"></div>
+    <button type="button" class="save-est" id="stormSendBtn">Open text for this customer</button>
+    <button type="button" class="save-as-new" id="stormSkipBtn">Skip</button>
+    <button type="button" class="save-as-new" id="stormNextBtn">Next customer</button>
+  </div>
+</div>
+
+<div class="panel" id="mapPanel" hidden>
+  <div class="panel-in">
+    <div class="panel-top">
+      <button type="button" class="panel-back" data-close="mapPanel">Back</button>
+      <h2>Lead map</h2>
+    </div>
+    <p class="hint">Needs a connection for the map. Pins are colored by status. Tap a pin for Call / Text / Open.</p>
+    <div class="map-legend">
+      <span><i class="pin lead"></i> Lead</span>
+      <span><i class="pin quoted"></i> Quoted</span>
+      <span><i class="pin due"></i> Callback due</span>
+      <span><i class="pin sold"></i> Sold</span>
+    </div>
+    <div class="saved-filters">
+      <button type="button" id="mapNearBtn">Near me</button>
+      <button type="button" id="mapAllBtn" class="on">All pins</button>
+      <button type="button" id="mapGeoBtn">Find addresses</button>
+    </div>
+    <p class="save-status" id="mapStatus" aria-live="polite"></p>
+    <div id="leadMap" class="lead-map"></div>
+    <p class="hint">To correct a pin, tap it, then tap Move pin and tap the map.</p>
+    <div id="mapPick" class="lead-card" hidden></div>
+  </div>
+</div>
+
 <script src="vendor/html2canvas.min.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
+<script src="vendor/leaflet/leaflet.js"></script>
 <script src="app.js"></script>
+<script src="field.js"></script>
 </body>
 </html>

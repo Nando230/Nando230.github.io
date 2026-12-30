@@ -555,3 +555,39 @@
   .chip-due{display:inline-block;padding:2px 8px;border-radius:999px;font-size:12.5px;font-weight:800;
     background:#fde8e8;color:#d40000;margin-left:6px}
   .chip-due.today{background:#fff3d6;color:#7a5200}
+  .navrow-2{grid-template-columns:1fr 1fr}
+  .lang-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+  .lang-toggle button{min-height:52px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:17px}
+  .lang-toggle button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .approve-box{margin-top:14px;padding-top:8px}
+  .approve-box h2{font-family:"Barlow Condensed",sans-serif;font-size:22px;margin:0 0 4px;text-transform:uppercase}
+  #signPad{width:100%;height:160px;touch-action:none;background:#fff;border:2px dashed var(--line);border-radius:14px;display:block}
+  .sign-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:8px}
+  .sign-actions button{min-height:54px;border-radius:14px;font-weight:800;font-size:16px}
+  #signClearBtn{border:2px solid var(--line);background:var(--card)}
+  #signApproveBtn{border:none;background:var(--money);color:#fff}
+  .deposit-btn{display:flex;align-items:center;justify-content:center;min-height:56px;margin-top:8px;border-radius:14px;
+    background:var(--accent);color:#fff;font-weight:800;text-decoration:none}
+  .photo-list{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .photo-card{border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+  .photo-card img{width:100%;height:110px;object-fit:cover;display:block}
+  .photo-card input{width:100%;border:none;border-top:1px solid var(--line);padding:8px;background:transparent}
+  .photo-card button{width:100%;min-height:40px;border:none;background:transparent;color:#d40000;font-weight:800}
+  .photo-page{position:fixed;left:-9999px;top:0;width:612px;background:#fff;color:#111;padding:28px;font-family:Arial,sans-serif}
+  .photo-page-h{font-weight:900;font-size:22px;margin-bottom:14px}
+  .photo-page-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .photo-page-grid figure{margin:0}
+  .photo-page-grid img{width:100%;height:auto;max-height:280px;object-fit:contain;background:#f4f4f4;border:1px solid #ccc}
+  .photo-page-grid figcaption{font-size:13px;margin-top:4px}
+  #sheet .s-sign{border:.5cqw solid #e8000d;border-radius:2.4cqw;margin-top:1.9cqw;padding:1.8cqw 2.4cqw 1.6cqw}
+  #sheet .s-sign-h{font-weight:900;color:#e8000d;font-size:3.1cqw;letter-spacing:.02em}
+  #sheet .s-sign-grid{display:flex;justify-content:space-between;gap:2cqw;margin-top:1cqw;font-size:2.7cqw;font-weight:700}
+  #sheet .s-sign-imgwrap{margin-top:1cqw;height:11cqw;display:flex;align-items:flex-end}
+  #sheet .s-sign-imgwrap img{max-height:11cqw;max-width:70%;object-fit:contain}
+  .setlab{display:block;font-weight:700;margin:8px 0 4px}
+  select.search{appearance:auto}
+  .lead-map{height:420px;border-radius:14px;border:1.5px solid var(--line);margin-top:8px;background:#d9e2ea}
+  .map-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:14px;font-weight:700;margin:6px 0}
+  .map-legend .pin{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+  .pin.lead{background:#e85d04}.pin.quoted{background:#0f2233}.pin.due{background:#d40000}.pin.sold{background:#0e7a4f}
+  .storm-name{font-size:22px;font-weight:800}

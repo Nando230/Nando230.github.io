@@ -18,7 +18,7 @@ if ("serviceWorker" in navigator) {
   var SEQ_KEY = "delux-gutter-seq-v1";
   var SAVED_TTL = EXPIRE_DAYS * 24 * 60 * 60 * 1000;
 
-  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false };
+  var SETTINGS_DEFAULTS = { defaultDisc: 0, rate6: 7, rate7: 7, lastMode: "runs", hideCut: false, lastLang: "en", zelleTo: "", cardLink: "" };
   var clamp = function (n, lo, hi) { return Math.min(hi, Math.max(lo, n)); };
   var settings = loadSettings();
 
@@ -30,6 +30,8 @@ if ("serviceWorker" in navigator) {
   };
 
   var state = Object.assign({}, DEFAULTS, { hideCut: !!settings.hideCut });
+  var quoteLang = settings.lastLang === "es" ? "es" : "en";
+  var quoteSign = null;
   var runs = [], editingRun = -1, runsBackup = null, runsTouched = false;
   var loadedId = null, estimateNo = nextEstimateNo(false);
   var undoSnap = null, undoTimer = null;
@@ -92,6 +94,26 @@ if ("serviceWorker" in navigator) {
   }
 
   function scriptText(c) {
+    if (isEs()) {
+      if (c.tela > 0) {
+        if (state.disc > 0) {
+          return "El total regular de toda la casa es " + money(c.regular) + " por las canaletas, más " +
+            money(c.tela) + " por la tela del lanai. Si lo ponemos en el calendario esta semana, puedo dejar las canaletas en " +
+            money(c.close) + " — canaletas y tela juntos " + money(c.grand) +
+            ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+        }
+        return "Toda la casa queda en " + money(c.regular) + " por las canaletas, más " +
+          money(c.tela) + " por la tela del lanai — " + money(c.grand) +
+          " en total. Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+      }
+      if (state.disc > 0) {
+        return "El total regular de toda la casa es " + money(c.regular) +
+          ". Si lo ponemos en el calendario esta semana, se lo puedo dejar en " + money(c.close) +
+          ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+      }
+      return "El total de toda la casa es " + money(c.grand) +
+        ". Solo 10% de depósito, el resto cuando esté terminado — sin recargo por tarjeta.";
+    }
     if (c.tela > 0) {
       if (state.disc > 0) {
         return "Regular total for the whole house is " + money(c.regular) + " for the gutters, plus " +
@@ -132,6 +154,9 @@ if ("serviceWorker" in navigator) {
     s.rate7 = clamp(Number(s.rate7) || 7, 5, 15);
     s.lastMode = s.lastMode === "total" ? "total" : "runs";
     s.hideCut = !!s.hideCut;
+    s.lastLang = s.lastLang === "es" ? "es" : "en";
+    s.zelleTo = String(s.zelleTo || "");
+    s.cardLink = String(s.cardLink || "");
     return s;
   }
   function saveSettings() {
@@ -155,6 +180,7 @@ if ("serviceWorker" in navigator) {
     if (e.followUp == null) e.followUp = "";
     if (e.status === "sold" && !e.soldAt) e.soldAt = e.updatedAt;
     if (e.deposit == null && e.grand != null) e.deposit = cents(e.grand * 0.10);
+    if (e.lang !== "es") e.lang = e.lang === "en" ? "en" : (e.lang || "en");
     return e;
   }
   function isExpired(e) {
@@ -208,6 +234,8 @@ if ("serviceWorker" in navigator) {
       runsTouched: runsTouched,
       loadedId: loadedId,
       estimateNo: estimateNo,
+      lang: quoteLang,
+      sign: quoteSign,
       cust: { name: cust.name, phone: cust.phone, addr: cust.addr, city: cust.city, color: cust.color, date: cust.date }
     };
   }
@@ -223,6 +251,8 @@ if ("serviceWorker" in navigator) {
     runsTouched = !!d.runsTouched;
     loadedId = d.loadedId || null;
     estimateNo = d.estimateNo || estimateNo;
+    quoteLang = d.lang === "es" ? "es" : "en";
+    quoteSign = d.sign || null;
     if (d.cust) {
       cust.name = d.cust.name || "";
       cust.phone = d.cust.phone || "";
@@ -280,7 +310,14 @@ if ("serviceWorker" in navigator) {
     var parts = iso.split("-");
     if (parts.length !== 3) return iso;
     var d = new Date(+parts[0], +parts[1] - 1, +parts[2]);
-    return d.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+    return d.toLocaleDateString(quoteLang === "es" ? "es-US" : "en-US", { month: "long", day: "numeric", year: "numeric" });
+  }
+  function isEs() { return quoteLang === "es"; }
+  function colorLabel(c) {
+    var raw = String(c || "").trim() || "White";
+    if (!isEs()) return raw;
+    var map = { white: "Blanco", bronze: "Bronce", black: "Negro", almond: "Almendra", grey: "Gris", gray: "Gris" };
+    return map[raw.toLowerCase()] || raw;
   }
   function daysLeft(e) {
     return Math.max(0, Math.ceil(((e.savedAt || Date.now()) + SAVED_TTL - Date.now()) / 86400000));
@@ -304,40 +341,68 @@ if ("serviceWorker" in navigator) {
   }
 
   function callbackText(d) {
+    var es = (d.lang || quoteLang) === "es";
     var first = String(d.name || "").trim().split(/\s+/)[0];
     var where = [String(d.addr || "").trim(), String(d.city || "").trim()].filter(Boolean).join(", ");
     var size = d.size === 7 ? "7" : "6";
-    var dropWord = d.drops === 1 ? "downspout" : "downspouts";
-    var lines = [
+    var dropWord = es ? (d.drops === 1 ? "bajante" : "bajantes") : (d.drops === 1 ? "downspout" : "downspouts");
+    var color = es ? colorLabelFor(d.color, true) : (String(d.color || "").trim() || "White");
+    var lines = es ? [
+      "Hola " + (first || "") + ", soy Fernando — trabajo con Delux Seamless Gutters.",
+      "",
+      "Le escribo por su estimado" + (where ? " para " + where : "") + ":",
+      "• Canaletas seamless de " + size + " pulgadas — " + fmtFt(d.gutter) + " pies lineales",
+      "• " + d.drops + " " + dropWord + " (3x4)" + (d.stories === 2 ? ", dos pisos" : ""),
+      "• Color: " + color
+    ] : [
       "Hi " + (first || "there") + ", this is Fernando — I work with Delux Seamless Gutters.",
       "",
       "Following up on your estimate" + (where ? " for " + where : "") + ":",
       "• " + size + "-inch seamless gutters — " + fmtFt(d.gutter) + " linear feet",
       "• " + d.drops + " " + dropWord + " (3x4)" + (d.stories === 2 ? ", two-story" : ""),
-      "• Color: " + (String(d.color || "").trim() || "White")
+      "• Color: " + color
     ];
     if (d.tela > 0) {
-      lines.push("• Lanai screen" +
-        (!d.override && d.lanaiL && d.lanaiW ? " — " + d.lanaiL + "×" + d.lanaiW + " ft" : "") +
-        ": " + money(d.tela));
+      lines.push(es
+        ? ("• Tela de lanai" + (!d.override && d.lanaiL && d.lanaiW ? " — " + d.lanaiL + "×" + d.lanaiW + " ft" : "") + ": " + money(d.tela))
+        : ("• Lanai screen" + (!d.override && d.lanaiL && d.lanaiW ? " — " + d.lanaiL + "×" + d.lanaiW + " ft" : "") + ": " + money(d.tela)));
     }
-    lines.push("• Installation & labor included", "");
+    lines.push(es ? "• Instalación y mano de obra incluidas" : "• Installation & labor included", "");
     if (d.disc > 0 && d.regular > d.grand - d.tela) {
-      lines.push("Total: " + money(d.grand) + " (discounted from " + money(d.regular + d.tela) + ")");
+      lines.push(es
+        ? ("Total: " + money(d.grand) + " (con descuento, antes " + money(d.regular + d.tela) + ")")
+        : ("Total: " + money(d.grand) + " (discounted from " + money(d.regular + d.tela) + ")"));
     } else {
       lines.push("Total: " + money(d.grand));
     }
     var dep = d.deposit != null ? cents(d.deposit) : cents(d.grand * 0.10);
     var bal = cents(d.grand - dep);
-    lines.push(
-      "10% deposit to schedule: " + moneySmart(dep),
-      "Balance when finished: " + moneySmart(bal),
-      "We take cards with no credit card surcharge.",
-      "10-year labor warranty / 20-year material warranty.",
-      "",
-      "Want me to get you on the schedule this week? Just reply here or call me anytime."
-    );
+    if (es) {
+      lines.push(
+        "Depósito del 10% para agendar: " + moneySmart(dep),
+        "Saldo al terminar: " + moneySmart(bal),
+        "Aceptamos tarjetas sin recargo.",
+        "Garantía de 10 años en mano de obra / 20 años en material.",
+        "",
+        "¿Lo ponemos en el calendario esta semana? Responda aquí o llámeme cuando pueda."
+      );
+    } else {
+      lines.push(
+        "10% deposit to schedule: " + moneySmart(dep),
+        "Balance when finished: " + moneySmart(bal),
+        "We take cards with no credit card surcharge.",
+        "10-year labor warranty / 20-year material warranty.",
+        "",
+        "Want me to get you on the schedule this week? Just reply here or call me anytime."
+      );
+    }
     return lines.join("\n");
+  }
+  function colorLabelFor(c, es) {
+    var raw = String(c || "").trim() || "White";
+    if (!es) return raw;
+    var map = { white: "Blanco", bronze: "Bronce", black: "Negro", almond: "Almendra", grey: "Gris", gray: "Gris" };
+    return map[raw.toLowerCase()] || raw;
   }
   function currentTextData(c) {
     return {
@@ -345,7 +410,7 @@ if ("serviceWorker" in navigator) {
       gutter: state.gutter, drops: state.drops, stories: state.stories,
       disc: state.disc, tela: c.tela, override: state.override,
       lanaiL: state.lanaiL, lanaiW: state.lanaiW, size: state.size,
-      regular: c.regular, grand: c.grand, deposit: c.deposit
+      regular: c.regular, grand: c.grand, deposit: c.deposit, lang: quoteLang
     };
   }
 
@@ -721,8 +786,11 @@ if ("serviceWorker" in navigator) {
     $("runInput").value = ""; runStatus("");
     cust.name = ""; cust.phone = ""; cust.addr = ""; cust.city = ""; cust.color = "White";
     cust.date = todayIso();
+    quoteLang = settings.lastLang === "es" ? "es" : "en";
+    quoteSign = null;
     fillCustFields();
     setDlStatus("");
+    if (window.deluxAfterBlank) window.deluxAfterBlank();
   }
 
   function showUndo() {
@@ -823,21 +891,66 @@ if ("serviceWorker" in navigator) {
     });
   }
 
+  function applySheetLang() {
+    var es = isEs();
+    $("shBanner").textContent = es ? "PRESUPUESTO" : "ESTIMATE";
+    $("shSub1").textContent = es ? "SERVICIO PROFESIONAL DE CANALETAS" : "PROFESSIONAL GUTTER SERVICE";
+    $("shDateLab").textContent = es ? "FECHA:" : "ESTIMATE DATE:";
+    $("shTypeLab").textContent = es ? "TIPO DE PROYECTO:" : "PROJECT TYPE:";
+    $("shNameLab").textContent = es ? "CLIENTE:" : "CUSTOMER:";
+    $("shPhoneLab").textContent = es ? "TELÉFONO:" : "PHONE:";
+    $("shAddrLab").textContent = es ? "DIRECCIÓN:" : "ADDRESS:";
+    $("shRegCap").textContent = es ? "PRECIO REGULAR:" : "REGULAR PRICE:";
+    $("shDiscCap").textContent = es ? "CON DESCUENTO:" : "DISCOUNTED PRICE:";
+    $("shTotalCap").textContent = es ? "PRECIO TOTAL:" : "TOTAL PRICE:";
+    $("shPayBar").textContent = es ? "CONDICIONES DE PAGO" : "PAYMENT TERMS";
+    $("shDepLab").textContent = es ? "Depósito (10%):" : "Deposit (10%):";
+    $("shBalLab").textContent = es ? "Saldo (90%):" : "Balance (90%):";
+    $("shDepTail").textContent = es ? "para agendar cada proyecto." : "to schedule each project.";
+    $("shBalTail").textContent = es ? "al terminar cada instalación." : "after completion of each installation.";
+    $("shAcceptLab").textContent = es ? "ACEPTAMOS" : "WE ACCEPT";
+    $("shNoFeeText").textContent = es ? "Sin recargo por tarjeta" : "No credit card surcharge";
+    $("shWarr1Big").textContent = es ? "10 AÑOS" : "10 YEARS";
+    $("shWarr1Small").textContent = es ? "GARANTÍA DE MANO DE OBRA" : "LABOR WARRANTY";
+    $("shWarr2Big").textContent = es ? "20 AÑOS" : "20 YEARS";
+    $("shWarr2Small").textContent = es ? "GARANTÍA DE MATERIAL" : "MATERIAL WARRANTY";
+    $("shWarr2Small2").textContent = es ? "DEL SUPLIDOR" : "THROUGH SUPPLY";
+    $("shSignHead").textContent = es ? "APROBACIÓN DEL CLIENTE" : "CUSTOMER APPROVAL";
+    $("shSignNameLab").textContent = es ? "NOMBRE:" : "PRINTED NAME:";
+    $("shSignDateLab").textContent = es ? "FECHA:" : "DATE:";
+    document.querySelectorAll("#langToggle button").forEach(function (b) {
+      var on = b.dataset.lang === quoteLang;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
   function renderSheet(c) {
+    applySheetLang();
     $("shDate").textContent = fmtDate(cust.date);
     var hasTela = c.tela > 0;
-    $("shProject").textContent = hasTela ? "Gutters + Lanai Screen" : "Gutters Installation";
-    $("shProjectHead").textContent = hasTela ? "COMPLETE GUTTER & SCREEN INSTALLATION" : "COMPLETE GUTTER INSTALLATION";
-    $("shProjectHead").classList.toggle("long", hasTela);
-    $("shEstNo").textContent = "ESTIMATE #" + (estimateNo || 1);
+    $("shProject").textContent = isEs()
+      ? (hasTela ? "Canaletas + tela de lanai" : "Instalación de canaletas")
+      : (hasTela ? "Gutters + Lanai Screen" : "Gutters Installation");
+    $("shProjectHead").textContent = isEs()
+      ? (hasTela ? "INSTALACIÓN DE CANALETAS Y TELA" : "INSTALACIÓN COMPLETA DE CANALETAS")
+      : (hasTela ? "COMPLETE GUTTER & SCREEN INSTALLATION" : "COMPLETE GUTTER INSTALLATION");
+    $("shProjectHead").classList.toggle("long", hasTela || isEs());
+    $("shEstNo").textContent = (isEs() ? "PRESUPUESTO #" : "ESTIMATE #") + (estimateNo || 1);
     $("shName").textContent = cust.name.trim() || "\u00a0";
     $("shPhone").textContent = formatPhone(cust.phone, true) || "\u00a0";
     var addr = [cust.addr.trim(), cust.city.trim()].filter(Boolean).join("\n");
     $("shAddr").style.whiteSpace = "pre-line";
     $("shAddr").textContent = addr || "\u00a0";
     var sizeMark = state.size === 7 ? "7\u2033" : "6\u2033";
-    var dropWord = state.drops === 1 ? "Downspout" : "Downspouts";
-    var bullets = [
+    var dropWord = isEs()
+      ? (state.drops === 1 ? "Bajante" : "Bajantes")
+      : (state.drops === 1 ? "Downspout" : "Downspouts");
+    var bullets = isEs() ? [
+      "Canaletas de metal seamless de " + sizeMark,
+      fmtFt(state.gutter) + " pies lineales",
+      state.drops + " " + dropWord + " (3x4)" + (state.stories === 2 ? ",\u00a0dos pisos" : ""),
+      "Color: " + colorLabel(cust.color)
+    ] : [
       sizeMark + " Seamless Metal Gutters",
       fmtFt(state.gutter) + " Linear Feet",
       state.drops + " " + dropWord + " (3x4)" + (state.stories === 2 ? ",\u00a0two\u2011story" : ""),
@@ -845,10 +958,10 @@ if ("serviceWorker" in navigator) {
     ];
     if (hasTela) {
       bullets.push(state.override
-        ? "Lanai Screen (tela) —\u00a0" + money(c.tela)
-        : "Lanai Screen: " + state.lanaiL + "×" + state.lanaiW + "\u00a0ft");
+        ? ((isEs() ? "Tela de lanai —\u00a0" : "Lanai Screen (tela) —\u00a0") + money(c.tela))
+        : ((isEs() ? "Tela de lanai: " : "Lanai Screen: ") + state.lanaiL + "×" + state.lanaiW + "\u00a0ft"));
     }
-    bullets.push("Installation & Labor Included");
+    bullets.push(isEs() ? "Instalación y mano de obra incluidas" : "Installation & Labor Included");
     $("shBullets").innerHTML = bullets.map(function (t) {
       var d = document.createElement("div"); d.textContent = t; return '<li><span class="bt">' + d.innerHTML + "</span></li>";
     }).join("");
@@ -863,6 +976,15 @@ if ("serviceWorker" in navigator) {
     $("shTotal").textContent = money2(c.grand);
     $("shDeposit").textContent = money2(c.deposit);
     $("shBalance").textContent = money2(c.balance);
+    if (quoteSign && quoteSign.png) {
+      $("shSign").hidden = false;
+      $("shSignName").textContent = quoteSign.name || cust.name || "";
+      $("shSignDate").textContent = fmtDate(quoteSign.date || cust.date);
+      $("shSignImg").src = quoteSign.png;
+    } else {
+      $("shSign").hidden = true;
+      $("shSignImg").removeAttribute("src");
+    }
     var href = smsHref(cust.phone, callbackText(currentTextData(c)));
     $("textCustomer").href = href || "#";
     $("saveAsNewBtn").hidden = !loadedId;
@@ -910,8 +1032,9 @@ if ("serviceWorker" in navigator) {
     var sheet = $("sheet");
     if (!sheet || !sheet.clientWidth) return;
     var cqw = sheet.clientWidth / 100;
-    fitText(sheet.querySelector(".s-sub1"), 3.32, 2.5);
-    fitText($("shProjectHead"), hasTela ? 2.58 : 3.32, 2.1);
+    fitText($("shBanner"), isEs() ? 5.4 : 6.6, 3.4);
+    fitText(sheet.querySelector(".s-sub1"), 3.32, 2.2);
+    fitText($("shProjectHead"), (hasTela || isEs()) ? 2.58 : 3.32, 2.0);
     sheet.querySelectorAll(".s-meta .k, .s-meta .v").forEach(function (el) { fitText(el, 2.95, 2.25); });
     sheet.querySelectorAll(".s-info .k").forEach(function (el) { fitText(el, 3.25, 2.5); });
     $("shName").style.fontSize = tierSize(cust.name.trim().length, [[20, 3.25], [28, 2.95], [38, 2.7], [999, 2.45]]) + "cqw";
@@ -996,8 +1119,13 @@ if ("serviceWorker" in navigator) {
       var w = 612, h = 612 * canvas.height / canvas.width;
       var pdf = new window.jspdf.jsPDF({ unit: "pt", format: [w, h], orientation: h > w ? "portrait" : "landscape" });
       pdf.addImage(img, "JPEG", 0, 0, w, h);
-      pdf.save(sheetFilename("pdf"));
-      setDlStatus("PDF saved — send it to the customer.");
+      var finish = function () {
+        pdf.save(sheetFilename("pdf"));
+        setDlStatus("PDF saved — send it to the customer.");
+      };
+      if (window.deluxPdfExtra) {
+        Promise.resolve(window.deluxPdfExtra(pdf)).then(finish, finish);
+      } else finish();
     }).catch(function () { busy(btn, false); setDlStatus("Couldn't make the PDF — try again, or use the image."); });
   });
   $("shareSheet").addEventListener("click", function () {
@@ -1047,6 +1175,8 @@ if ("serviceWorker" in navigator) {
       status: "open",
       estimateNo: estimateNo,
       followUp: "",
+      lang: quoteLang,
+      sign: quoteSign,
       cust: { name: cust.name.trim(), phone: cust.phone, addr: cust.addr, city: cust.city, color: cust.color, date: cust.date },
       state: {
         gutter: state.gutter, corners: state.corners, drops: state.drops, stories: state.stories,
@@ -1082,6 +1212,8 @@ if ("serviceWorker" in navigator) {
           entry.followUp = prev.followUp || "";
           entry.estimateNo = prev.estimateNo || estimateNo;
           entry.soldAt = prev.soldAt;
+          entry.followUp = prev.followUp || "";
+          if (prev.status === "sold") entry.status = "sold";
           list[i] = entry;
           found = true;
           break;
@@ -1094,6 +1226,7 @@ if ("serviceWorker" in navigator) {
         renderSaved();
         savedMsg("Updated " + (cust.name || "estimate") + ".");
         saveDraft();
+        if (window.deluxAfterSave) window.deluxAfterSave(loadedId);
         return;
       }
     }
@@ -1108,6 +1241,7 @@ if ("serviceWorker" in navigator) {
     savedMsg("Saved — unsold quotes expire in 30 days. Find it under Saved / Callbacks.");
     saveDraft();
     renderSheet(c);
+    if (window.deluxAfterSave) window.deluxAfterSave(loadedId);
   }
   function loadEstimate(e) {
     state = Object.assign({}, DEFAULTS, e.state || {}, { hideCut: state.hideCut });
@@ -1116,6 +1250,8 @@ if ("serviceWorker" in navigator) {
     editingRun = -1; runsBackup = null; runsTouched = runs.length > 0;
     loadedId = e.id;
     estimateNo = e.estimateNo || 1;
+    quoteLang = e.lang === "es" ? "es" : "en";
+    quoteSign = e.sign || null;
     $("runInput").value = ""; runStatus("");
     cust.name = e.cust.name || ""; cust.phone = e.cust.phone || "";
     cust.addr = e.cust.addr || ""; cust.city = e.cust.city || "";
@@ -1124,6 +1260,7 @@ if ("serviceWorker" in navigator) {
     render();
     savedMsg("Loaded " + (cust.name || "estimate") + " — " + money(e.grand) + ".");
     $("sheetCard").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (window.deluxAfterLoad) window.deluxAfterLoad(e);
   }
 
   function matchesSearch(hay, q) {
@@ -1191,6 +1328,7 @@ if ("serviceWorker" in navigator) {
         tela: e.tela || 0, override: e.state ? e.state.override : false,
         lanaiL: e.state ? e.state.lanaiL : 0, lanaiW: e.state ? e.state.lanaiW : 0,
         size: e.state && e.state.size === 7 ? 7 : 6,
+        lang: e.lang === "es" ? "es" : "en",
         regular: e.regular || 0, grand: e.grand, deposit: e.deposit != null ? e.deposit : cents(e.grand * 0.10)
       });
       var savedDate = new Date(e.savedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
@@ -1289,6 +1427,7 @@ if ("serviceWorker" in navigator) {
         tela: e.tela || 0, override: e.state ? e.state.override : false,
         lanaiL: e.state ? e.state.lanaiL : 0, lanaiW: e.state ? e.state.lanaiW : 0,
         size: e.state && e.state.size === 7 ? 7 : 6,
+        lang: e.lang === "es" ? "es" : "en",
         regular: e.regular || 0, grand: e.grand, deposit: e.deposit != null ? e.deposit : cents(e.grand * 0.10)
       }), function (ok) {
         savedMsg(ok ? "Text copied — paste it into Messages." : "Couldn't copy — use the Text button instead.", !ok);
@@ -1558,19 +1697,25 @@ if ("serviceWorker" in navigator) {
     };
   }
   function downloadBackup() {
-    var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: "application/json" });
-    downloadBlob(blob, "Delux-Gutters-Backup-" + todayIso() + ".json");
-    backupMsg("Backup downloaded.");
-    return blob;
+    var ready = window.deluxBackupExtra ? window.deluxBackupExtra(backupPayload()) : Promise.resolve(backupPayload());
+    return Promise.resolve(ready).then(function (payload) {
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      downloadBlob(blob, "Delux-Gutters-Backup-" + todayIso() + ".json");
+      backupMsg("Backup downloaded.");
+      return blob;
+    });
   }
-  $("backupBtn").addEventListener("click", downloadBackup);
+  $("backupBtn").addEventListener("click", function () { downloadBackup(); });
   $("shareBackupBtn").addEventListener("click", function () {
-    var blob = new Blob([JSON.stringify(backupPayload(), null, 2)], { type: "application/json" });
-    var file = null;
-    try { file = new File([blob], "Delux-Gutters-Backup-" + todayIso() + ".json", { type: "application/json" }); } catch (e) {}
-    if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-      navigator.share({ files: [file], title: "Delux Gutters backup" }).catch(function () {});
-    } else downloadBackup();
+    var ready = window.deluxBackupExtra ? window.deluxBackupExtra(backupPayload()) : Promise.resolve(backupPayload());
+    Promise.resolve(ready).then(function (payload) {
+      var blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      var file = null;
+      try { file = new File([blob], "Delux-Gutters-Backup-" + todayIso() + ".json", { type: "application/json" }); } catch (e) {}
+      if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        navigator.share({ files: [file], title: "Delux Gutters backup" }).catch(function () {});
+      } else downloadBackup();
+    });
   });
   function mergeById(existing, incoming) {
     var map = {};
@@ -1611,8 +1756,12 @@ if ("serviceWorker" in navigator) {
           var cur = parseInt(readJson(SEQ_KEY, 1), 10) || 1;
           writeJson(SEQ_KEY, Math.max(cur, parseInt(data.seq, 10) || 1));
         }
-        backupMsg("Restored · estimates +" + m1.added + " · leads +" + m2.added + ".");
-        renderSaved(); renderLeads(); renderStats();
+        var done = function () {
+          backupMsg("Restored · estimates +" + m1.added + " · leads +" + m2.added + ".");
+          renderSaved(); renderLeads(); renderStats();
+        };
+        if (window.deluxRestoreExtra) Promise.resolve(window.deluxRestoreExtra(data)).then(done, done);
+        else done();
       } catch (e) {
         backupMsg("That file isn't a Delux backup.", true);
       }
@@ -1774,4 +1923,49 @@ if ("serviceWorker" in navigator) {
   renderSaved();
   renderLeads();
   render();
+
+  window.Delux = {
+    $: $,
+    calc: calc,
+    getState: function () { return state; },
+    getCust: function () { return cust; },
+    getSettings: function () { return settings; },
+    saveSettings: saveSettings,
+    getLang: function () { return quoteLang; },
+    setLang: function (lang) {
+      quoteLang = lang === "es" ? "es" : "en";
+      settings.lastLang = quoteLang;
+      saveSettings();
+      render();
+    },
+    getSign: function () { return quoteSign; },
+    setSign: function (sign) { quoteSign = sign; saveDraft(); render(); },
+    getLoadedId: function () { return loadedId; },
+    setLoadedId: function (id) { loadedId = id; },
+    loadSaved: loadSaved,
+    persistSaved: persistSaved,
+    loadLeads: loadLeads,
+    persistLeads: persistLeads,
+    renderSaved: renderSaved,
+    renderLeads: renderLeads,
+    render: render,
+    saveEstimate: saveEstimate,
+    loadEstimate: loadEstimate,
+    smsHref: smsHref,
+    telHref: telHref,
+    formatPhone: formatPhone,
+    money: money,
+    money2: money2,
+    moneySmart: moneySmart,
+    cents: cents,
+    todayIso: todayIso,
+    uid: uid,
+    callbackText: callbackText,
+    currentTextData: currentTextData,
+    saveDraft: saveDraft,
+    sheetCanvas: sheetCanvas,
+    sheetFilename: sheetFilename,
+    downloadBlob: downloadBlob,
+    dueKind: dueKind
+  };
 })();
