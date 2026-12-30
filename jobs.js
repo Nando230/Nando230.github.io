@@ -472,7 +472,7 @@
       '<div class="saved-meta"><b>' + esc(dayLabel(job.schedule.date, "en")) + " · " + esc(timeLabel(job.schedule.time, "en")) + "</b><br>" +
         esc([job.phone ? D.formatPhone(job.phone, true) : "", addr].filter(Boolean).join(" · ")) + "</div>" +
       '<div class="saved-actions">' +
-        (tel ? '<a class="act-call" href="' + tel + '">Call</a><a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>' : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
+        (tel ? '<button type="button" class="act-call" data-job-call="' + esc(job.id) + '">Call</button><button type="button" class="act-text" data-job-text="' + esc(job.id) + '">Text</button>' : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
         (mapsApple ? '<a class="act-load" href="' + mapsApple + '">Directions</a>' : "") +
         '<button type="button" class="act-copy" data-job-act="open" data-id="' + esc(job.id) + '">Open</button>' +
         '<button type="button" class="overflow-btn" data-job-more="' + esc(job.id) + '" aria-expanded="false">More</button>' +
@@ -481,7 +481,7 @@
         (mapsGoogle ? '<a href="' + mapsGoogle + '">Google Maps</a>' : "") +
         '<button type="button" data-job-act="reschedule" data-id="' + esc(job.id) + '">Reschedule</button>' +
         '<button type="button" data-job-act="complete" data-id="' + esc(job.id) + '">Completed</button>' +
-        (remind ? '<a class="job-remind" href="' + remind + '">Reminder text</a>' : "") +
+        (remind ? '<button type="button" class="job-remind" data-job-remind="' + esc(job.id) + '">Reminder text</button>' : "") +
       "</div></article>";
   }
 
@@ -607,11 +607,19 @@
     $("scheduleStatus").textContent = "Calendar file ready. Open it to add the job.";
   });
   $("jobConfirmBtn").addEventListener("click", function (ev) {
+    ev.preventDefault();
     refreshScheduleLinks();
-    if ($("jobConfirmBtn").getAttribute("href") === "#") {
-      ev.preventDefault();
+    var entry = currentScheduleRecord();
+    var job = entry ? jobFromEstimate(entry) : null;
+    if (!job || !D.smsHref(job.phone, confirmText(job))) {
       $("scheduleStatus").textContent = "Add the customer's 10-digit phone first.";
+      return;
     }
+    if (window.DeluxQuo) {
+      window.DeluxQuo.openText({ phone: job.phone, text: confirmText(job), kind: "Schedule confirmation" });
+      return;
+    }
+    window.location.href = D.smsHref(job.phone, confirmText(job));
   });
   $("jobsBtn").addEventListener("click", openJobs);
   $("jobStrip").addEventListener("click", openJobs);
@@ -644,6 +652,26 @@
   });
   $("jobUpcoming").addEventListener("click", function (ev) {
     var moreJob = ev.target.closest ? ev.target.closest("[data-job-more]") : null;
+    var jobCall = ev.target.closest ? ev.target.closest("[data-job-call]") : null;
+    if (jobCall) {
+      var callJob = jobFromEstimate(findEstimate(jobCall.dataset.jobCall));
+      if (callJob && window.DeluxQuo) window.DeluxQuo.openCall(callJob.phone);
+      return;
+    }
+    var jobText = ev.target.closest ? ev.target.closest("[data-job-text]") : null;
+    if (jobText) {
+      var textJob = jobFromEstimate(findEstimate(jobText.dataset.jobText));
+      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, text: "", kind: "Job text" });
+      return;
+    }
+    var jobRemind = ev.target.closest ? ev.target.closest("[data-job-remind]") : null;
+    if (jobRemind) {
+      var remindJob = jobFromEstimate(findEstimate(jobRemind.dataset.jobRemind));
+      if (remindJob && window.DeluxQuo) {
+        window.DeluxQuo.openText({ phone: remindJob.phone, text: reminderText(remindJob), kind: "Day-before reminder" });
+      }
+      return;
+    }
     if (moreJob) {
       var jobMenu = document.getElementById("jobMore-" + moreJob.dataset.jobMore);
       if (jobMenu) {
@@ -689,7 +717,14 @@
     }
   });
   $("jobDoneNo").addEventListener("click", function () { $("jobDoneModal").hidden = true; });
-  $("jobDoneYes").addEventListener("click", function () { $("jobDoneModal").hidden = true; });
+  $("jobDoneYes").addEventListener("click", function (ev) {
+    ev.preventDefault();
+    $("jobDoneModal").hidden = true;
+    var job = doneJobId ? jobFromEstimate(findEstimate(doneJobId)) : null;
+    if (job && window.DeluxQuo) {
+      window.DeluxQuo.openText({ phone: job.phone, text: balanceText(job), kind: "Balance text" });
+    }
+  });
 
   window.deluxScheduleLead = function (lead) {
     if (!lead) return;

@@ -402,9 +402,9 @@
     $("depositSmsBtn").href = href || "#";
   }
   $("depositSmsBtn").addEventListener("click", function (ev) {
+    ev.preventDefault();
     var cust = D.getCust();
     if (!D.getSign()) {
-      ev.preventDefault();
       $("signStatus").textContent = "Get the customer signature first.";
       return;
     }
@@ -414,9 +414,12 @@
     updateDepositBtn();
     var href = D.smsHref(cust.phone, depositText());
     if (!href) {
-      ev.preventDefault();
       $("signStatus").textContent = "Add the customer's 10-digit phone first.";
       $("custPhone").focus();
+      return;
+    }
+    if (window.DeluxQuo) {
+      window.DeluxQuo.openText({ phone: cust.phone, text: depositText(), kind: "Deposit request" });
       return;
     }
     this.href = href;
@@ -537,6 +540,15 @@
     if (!person) return;
     var href = D.smsHref(person.phone, fillStorm(stormTpl, person));
     if (!href) { $("stormProgress").textContent = "This customer needs a 10-digit phone."; return; }
+    if (window.DeluxQuo) {
+      window.DeluxQuo.openText({
+        phone: person.phone,
+        text: fillStorm(stormTpl, person),
+        kind: "Storm text",
+        onSent: function () { markStormTexted(person); }
+      });
+      return;
+    }
     markStormTexted(person);
     window.location.href = href;
   });
@@ -646,9 +658,15 @@
     box.innerHTML = "<b>" + (it.name || "No name") + "</b><div>" +
       [it.addr, it.city].filter(Boolean).join(", ") + "</div>" +
       '<div class="saved-actions">' +
-      (tel ? '<a class="act-call" href="' + tel + '">Call</a><a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>' : "") +
+      (tel ? '<button type="button" class="act-call" id="mapCallBtn">Call</button><button type="button" class="act-text" id="mapTextBtn">Text</button>' : "") +
       '<button type="button" class="act-load" id="mapOpenBtn">Open</button>' +
       '<button type="button" class="act-copy" id="mapMoveBtn">Move pin</button></div>';
+    if ($("mapCallBtn")) $("mapCallBtn").onclick = function () {
+      if (window.DeluxQuo) window.DeluxQuo.openCall(it.phone);
+    };
+    if ($("mapTextBtn")) $("mapTextBtn").onclick = function () {
+      if (window.DeluxQuo) window.DeluxQuo.openText({ phone: it.phone, text: "", kind: "Map text" });
+    };
     $("mapOpenBtn").onclick = function () {
       $("mapPanel").hidden = true;
       if (it.kind === "estimate") {

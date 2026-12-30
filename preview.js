@@ -2251,17 +2251,39 @@
   if ($("customerTextBtn")) $("customerTextBtn").addEventListener("click", function () {
     var photo = houses[custIndex];
     if (!photo) return;
-    customerAfter(photo).then(function (canvas) {
-      canvas.toBlob(function (blob) {
-        if (!blob) return;
-        var file = new File([blob], "Delux-Preview-" + (photo.label || "Front") + ".jpg", { type: "image/jpeg" });
-        if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
-          navigator.share({ files: [file], title: "Your new gutters" }).catch(function () {});
-        } else if (D.downloadBlob) {
-          D.downloadBlob(blob, file.name);
-        }
-      }, "image/jpeg", 0.86);
-    });
+    var sharePhoto = function () {
+      customerAfter(photo).then(function (canvas) {
+        canvas.toBlob(function (blob) {
+          if (!blob) return;
+          var file = new File([blob], "Delux-Preview-" + (photo.label || "Front") + ".jpg", { type: "image/jpeg" });
+          if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+            navigator.share({ files: [file], title: "Your new gutters" }).catch(function () {});
+          } else if (D.downloadBlob) {
+            D.downloadBlob(blob, file.name);
+          }
+        }, "image/jpeg", 0.86);
+      });
+    };
+    var link = photo.shareUrl || photo.publicUrl || "";
+    if (window.DeluxQuo) {
+      var cust = D.getCust();
+      var es = D.getLang() === "es";
+      var first = String(cust.name || "").trim().split(/\s+/)[0];
+      var text = es
+        ? ("Hola " + (first || "") + ", soy Fernando con Delux Seamless Gutters. Aquí está la vista de sus canaletas nuevas.")
+        : ("Hi " + (first || "there") + ", this is Fernando with Delux Seamless Gutters. Here is a preview of your new gutters.");
+      window.DeluxQuo.openText({
+        phone: cust.phone,
+        text: text,
+        kind: "House preview text",
+        photo: true,
+        photoLink: /^https?:\/\//i.test(link) ? link : "",
+        photoFallback: sharePhoto,
+        onNeedPhone: function () { sharePhoto(); }
+      });
+      return;
+    }
+    sharePhoto();
   });
   if ($("customerStage")) {
     $("customerStage").addEventListener("pointerdown", function (ev) {
