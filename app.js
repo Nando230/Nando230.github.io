@@ -1205,14 +1205,22 @@ if ("serviceWorker" in navigator) {
     }).catch(function () { busy(btn, false); setDlStatus("Couldn't prepare the sheet — try again."); });
   });
   $("textCustomer").addEventListener("click", function (ev) {
+    ev.preventDefault();
     cust.name = $("custName").value; cust.phone = $("custPhone").value;
     cust.addr = $("custAddr").value; cust.city = $("custCity").value;
     cust.color = $("custColor").value;
     var href = smsHref(cust.phone, callbackText(currentTextData(calc())));
     if (!href) {
-      ev.preventDefault();
       setDlStatus("Add the customer's 10-digit phone first, then tap Text customer.");
       $("custPhone").focus();
+      return;
+    }
+    if (window.DeluxQuo) {
+      window.DeluxQuo.openText({
+        phone: cust.phone,
+        text: callbackText(currentTextData(calc())),
+        kind: "Estimate text"
+      });
       return;
     }
     this.href = href;
@@ -1422,9 +1430,16 @@ if ("serviceWorker" in navigator) {
         '<div class="saved-meta">' + escHtml(meta) +
           ' · <span class="left' + (e.status !== "sold" && e.status !== "scheduled" && e.status !== "completed" && left <= 5 ? " soon" : "") + '">' + expire + "</span></div>" +
         '<div class="follow"><label>Follow up</label><input type="date" data-saved-follow="' + e.id + '" value="' + escHtml(e.followUp || "") + '" /></div>' +
+        (function () {
+          var log = (e.log || []).slice(-4).map(function (row) {
+            var when = new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+            return "<div>" + escHtml(when + " · " + (row.note || row.outcome || "")) + "</div>";
+          }).join("");
+          return log ? '<div class="log">' + log + "</div>" : "";
+        })() +
         '<div class="saved-actions">' +
-          (tel ? '<a class="act-call" href="' + tel + '">Call</a>' +
-                 '<a class="act-text" href="sms:' + tel.replace("tel:", "") + "?&body=" + encodeURIComponent(msg) + '">Text</a>'
+          (tel ? '<button type="button" class="act-call" data-saved-call="' + e.id + '">Call</button>' +
+                 '<button type="button" class="act-text" data-saved-text="' + e.id + '">Text</button>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-saved-act="load" data-id="' + e.id + '">Load</button>' +
           '<button type="button" class="overflow-btn" data-saved-more="' + e.id + '" aria-expanded="false">More</button>' +
@@ -1476,6 +1491,31 @@ if ("serviceWorker" in navigator) {
     renderSaved();
   });
   $("savedList").addEventListener("click", function (ev) {
+    var callBtn = ev.target.closest ? ev.target.closest("button[data-saved-call]") : null;
+    var textBtn = ev.target.closest ? ev.target.closest("button[data-saved-text]") : null;
+    if (callBtn || textBtn) {
+      var id = (callBtn || textBtn).dataset.savedCall || (callBtn || textBtn).dataset.savedText;
+      var found = null;
+      loadSaved().forEach(function (row) { if (row.id === id) found = row; });
+      if (!found || !window.DeluxQuo) return;
+      if (callBtn) { window.DeluxQuo.openCall(found.cust && found.cust.phone); return; }
+      window.DeluxQuo.openText({
+        phone: found.cust && found.cust.phone,
+        text: callbackText({
+          name: found.cust && found.cust.name, addr: found.cust && found.cust.addr,
+          city: found.cust && found.cust.city, color: found.cust && found.cust.color,
+          gutter: found.state ? found.state.gutter : 0, drops: found.state ? found.state.drops : 0,
+          stories: found.state ? found.state.stories : 1, disc: found.state ? found.state.disc : 0,
+          tela: found.tela || 0, override: found.state ? found.state.override : false,
+          lanaiL: found.state ? found.state.lanaiL : 0, lanaiW: found.state ? found.state.lanaiW : 0,
+          size: found.state && found.state.size === 7 ? 7 : 6,
+          lang: found.lang === "es" ? "es" : "en",
+          regular: found.regular || 0, grand: found.grand, deposit: found.deposit != null ? found.deposit : cents(found.grand * 0.10)
+        }),
+        kind: "Callback text"
+      });
+      return;
+    }
     var more = ev.target.closest ? ev.target.closest("button[data-saved-more]") : null;
     if (more) {
       var menu = document.getElementById("savedMore-" + more.dataset.savedMore);
@@ -1656,8 +1696,8 @@ if ("serviceWorker" in navigator) {
         "</div></div>" +
         '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), e.addr, e.city].filter(Boolean).join(" · ")) + "</div>" +
         '<div class="saved-actions">' +
-          (tel ? '<a class="act-call" href="' + tel + '" data-lead-call="' + e.id + '">Call</a>' +
-                 '<a class="act-text" href="sms:' + tel.replace("tel:", "") + '">Text</a>'
+          (tel ? '<button type="button" class="act-call" data-lead-call="' + e.id + '">Call</button>' +
+                 '<button type="button" class="act-text" data-lead-text="' + e.id + '">Text</button>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-lead-act="quote" data-id="' + e.id + '">Make quote</button>' +
           '<button type="button" class="overflow-btn" data-lead-more="' + e.id + '" aria-expanded="false">More</button>' +
@@ -1694,17 +1734,21 @@ if ("serviceWorker" in navigator) {
     }
   });
   $("leadList").addEventListener("click", function (ev) {
-    var call = ev.target.closest ? ev.target.closest("a[data-lead-call]") : null;
+    var call = ev.target.closest ? ev.target.closest("button[data-lead-call]") : null;
     if (call) {
-      var list = loadLeads();
-      list.forEach(function (e) {
-        if (e.id === call.dataset.leadCall) {
-          e.log = e.log || [];
-          e.log.push({ at: Date.now(), outcome: e.status || "new", note: "Called" });
-          e.updatedAt = Date.now();
-        }
-      });
-      persistLeads(list);
+      var leadCall = null;
+      loadLeads().forEach(function (e) { if (e.id === call.dataset.leadCall) leadCall = e; });
+      if (leadCall && window.DeluxQuo) window.DeluxQuo.openCall(leadCall.phone);
+      return;
+    }
+    var leadText = ev.target.closest ? ev.target.closest("button[data-lead-text]") : null;
+    if (leadText) {
+      var leadRow = null;
+      loadLeads().forEach(function (e) { if (e.id === leadText.dataset.leadText) leadRow = e; });
+      if (leadRow && window.DeluxQuo) {
+        window.DeluxQuo.openText({ phone: leadRow.phone, text: "", kind: "Lead text" });
+      }
+      return;
     }
     var moreLead = ev.target.closest ? ev.target.closest("button[data-lead-more]") : null;
     if (moreLead) {

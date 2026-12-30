@@ -734,6 +734,13 @@
       <button type="button" class="save-est" id="stormSaveBtn">Save templates</button>
     </section>
     <section class="card">
+      <h2>Business number (Quo)</h2>
+      <p class="hint">Customer texts and calls can go out from the Quo business number, so your personal number stays private. This uses the same URL and access code as AI render.</p>
+      <p class="save-status" id="quoStatus" aria-live="polite">Checking the business number…</p>
+      <p class="hint" id="quoNumber">Quo number: not available yet</p>
+      <label class="quo-toggle"><input type="checkbox" id="quoSendToggle" /> Send texts from business number</label>
+    </section>
+    <section class="card">
       <h2>AI render</h2>
       <p class="hint">Make it real stays off until both fields are filled. The address and code stay on this phone and are included in a backup.</p>
       <label class="setlab" for="aiUrl">API URL</label>
@@ -804,7 +811,27 @@
 <script src="vendor/html2canvas.min.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/leaflet/leaflet.js"></script>
+<div class="modal-back" id="quoSheet" hidden>
+  <div class="modal quo-modal" role="dialog" aria-modal="true" aria-labelledby="quoSheetTitle">
+    <div class="quo-sheet-top">
+      <h2 id="quoSheetTitle">Text customer</h2>
+      <button type="button" id="quoSheetClose">Close</button>
+    </div>
+    <p id="quoSheetTo"></p>
+    <textarea id="quoSheetText" class="paste" aria-label="Message"></textarea>
+    <p class="hint" id="quoPhotoNote" hidden></p>
+    <p class="hint-warn" id="quoPersonalWarn" hidden></p>
+    <button type="button" class="quo-send" id="quoSendBtn">Send from business number</button>
+    <button type="button" class="quo-send" id="quoCallQuoBtn" hidden>Call from Quo</button>
+    <button type="button" class="save-as-new" id="quoCopyBtn" hidden>Copy number &amp; open Quo</button>
+    <button type="button" class="save-as-new" id="quoMessagesBtn">Open in Messages instead</button>
+    <button type="button" class="save-as-new" id="quoCallPhoneBtn" hidden>Call from my phone</button>
+    <p class="save-status" id="quoSheetStatus" aria-live="polite"></p>
+  </div>
+</div>
+
 <script src="app.js"></script>
+<script src="quo.js"></script>
 <script src="field.js"></script>
 <script src="preview.js"></script>
 <script src="jobs.js"></script>
