@@ -404,7 +404,18 @@
       return;
     }
     if (window.DeluxQuo) {
-      window.DeluxQuo.openText({ phone: cust.phone, text: depositText(), kind: "Deposit request" });
+      var c = D.calc();
+      window.DeluxQuo.openText({
+        phone: cust.phone,
+        kind: "Deposit request",
+        template: "deposit",
+        lang: D.getLang(),
+        record: {
+          name: cust.name, phone: cust.phone, amount: c.grand, deposit: c.deposit, balance: c.balance,
+          address: [cust.addr, cust.city].filter(Boolean).join(", "), lang: D.getLang(),
+          status: "sold", signed: true, source: "saved"
+        }
+      });
       return;
     }
     this.href = href;
@@ -530,6 +541,9 @@
         phone: person.phone,
         text: fillStorm(stormTpl, person),
         kind: "Storm text",
+        keepText: true,
+        template: "blank",
+        record: { name: person.name, phone: person.phone, address: person.addr || "", lang: person.lang },
         onSent: function () { markStormTexted(person); }
       });
       return;
@@ -650,7 +664,11 @@
       if (window.DeluxQuo) window.DeluxQuo.openCall(it.phone);
     };
     if ($("mapTextBtn")) $("mapTextBtn").onclick = function () {
-      if (window.DeluxQuo) window.DeluxQuo.openText({ phone: it.phone, text: "", kind: "Map text" });
+      if (window.DeluxQuo) window.DeluxQuo.openText({
+        phone: it.phone,
+        kind: "Map text",
+        record: { name: it.name, phone: it.phone, address: [it.addr, it.city].filter(Boolean).join(", "), status: it.status, source: it.kind === "estimate" ? "saved" : "lead" }
+      });
     };
     $("mapOpenBtn").onclick = function () {
       $("mapPanel").hidden = true;

@@ -140,10 +140,12 @@
   }
 
   function sheet() { return $("quoSheet"); }
-  function closeSheet() {
+  function closeSheet(cancelled) {
+    var cancel = cancelled && pending && pending.onCancel;
     if (sheet()) sheet().hidden = true;
     pending = null;
     sending = false;
+    if (cancel) cancel();
   }
   function setSheetStatus(text, bad) {
     var el = $("quoSheetStatus");
@@ -158,6 +160,34 @@
     return "Photo not included. The business text is words only. Use Messages if the customer needs the photo.";
   }
 
+  function paintTemplates(opts) {
+    var box = $("quoTemplates");
+    if (!box) return;
+    if (!window.DeluxText || opts.call) {
+      box.hidden = true;
+      box.innerHTML = "";
+      return;
+    }
+    var record = opts.record || {};
+    var lang = opts.lang || record.lang || (D.getLang && D.getLang()) || "en";
+    var selected = opts.template || window.DeluxText.defaultId(record);
+    var list = window.DeluxText.list();
+    box.hidden = false;
+    box.innerHTML = list.map(function (tpl) {
+      return '<button type="button" data-tpl="' + tpl.id + '"' + (tpl.id === selected ? ' class="on"' : "") + ">" + String(tpl.name || "").replace(/[&<>"']/g, "") + "</button>";
+    }).join("");
+    if (selected && selected !== "blank") opts.text = window.DeluxText.render(selected, record, lang);
+    else if (selected === "blank" && !opts.keepText) opts.text = "";
+    box.onclick = function (ev) {
+      var btn = ev.target.closest ? ev.target.closest("button[data-tpl]") : null;
+      if (!btn) return;
+      var id = btn.dataset.tpl;
+      box.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b === btn); });
+      $("quoSheetText").value = id === "blank" ? "" : window.DeluxText.render(id, record, lang);
+      if (pending) pending.kind = btn.textContent;
+    };
+  }
+
   function openText(opts) {
     opts = opts || {};
     var phone = digits(opts.phone);
@@ -165,6 +195,7 @@
       if (opts.onNeedPhone) opts.onNeedPhone();
       return;
     }
+    paintTemplates(opts);
     var text = String(opts.text || "");
     if (opts.photo && opts.photoLink && text.indexOf(opts.photoLink) < 0) {
       text = (text ? text + "\n" : "") + opts.photoLink;
@@ -174,7 +205,8 @@
       kind: opts.kind || "Text",
       photo: !!opts.photo,
       photoFallback: opts.photoFallback || null,
-      onSent: opts.onSent || null
+      onSent: opts.onSent || null,
+      onCancel: opts.onCancel || null
     };
     $("quoSheetTitle").textContent = "Text customer";
     $("quoSheetTo").textContent = "To " + (D.formatPhone(phone, true) || phone);
@@ -335,7 +367,7 @@
     if (!$("quoSheet")) return;
     $("quoSheetClose").addEventListener("click", function () {
       $("quoSheetText").hidden = false;
-      closeSheet();
+      closeSheet(true);
     });
     $("quoSendBtn").addEventListener("click", sendBusiness);
     $("quoMessagesBtn").addEventListener("click", openMessages);
@@ -368,7 +400,7 @@
     openText: openText,
     closeText: function () {
       if ($("quoSheetText")) $("quoSheetText").hidden = false;
-      closeSheet();
+      closeSheet(false);
     },
     openCall: openCall,
     wantsBusiness: wantsBusiness,

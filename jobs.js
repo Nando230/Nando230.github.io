@@ -78,6 +78,8 @@
       phone: cust.phone || "",
       addr: cust.addr || "",
       city: cust.city || "",
+      lat: e.lat == null ? null : e.lat,
+      lng: e.lng == null ? null : e.lng,
       lang: e.lang === "es" ? "es" : "en",
       schedule: e.schedule,
       size: st.size === 7 ? 7 : 6,
@@ -207,6 +209,35 @@
     }
     var entry = ensureCurrentEstimate();
     if (!entry) return;
+    if ($("jobAddr") && $("jobAddr").value.trim()) {
+      var cust = D.getCust();
+      var typed = $("jobAddr").value.trim();
+      cust.addr = typed;
+      if ($("custAddr")) $("custAddr").value = typed;
+      if ($("custCity")) cust.city = $("custCity").value.trim();
+      var jobPick = window.DeluxAddress && window.DeluxAddress.pick("jobAddr");
+      var prevAddr = entry.cust && entry.cust.addr;
+      if (jobPick && (typed === jobPick.street || typed === jobPick.full)) {
+        cust.lat = jobPick.lat;
+        cust.lng = jobPick.lng;
+      } else if (typed !== prevAddr) {
+        cust.lat = null;
+        cust.lng = null;
+      }
+      var saved = D.loadSaved();
+      for (var i = 0; i < saved.length; i++) {
+        if (saved[i].id !== entry.id) continue;
+        saved[i].cust = saved[i].cust || {};
+        saved[i].cust.addr = cust.addr;
+        saved[i].cust.city = cust.city || "";
+        saved[i].lat = cust.lat == null ? null : cust.lat;
+        saved[i].lng = cust.lng == null ? null : cust.lng;
+        saved[i].updatedAt = Date.now();
+        entry = saved[i];
+        break;
+      }
+      D.persistSaved(saved);
+    }
     entry = saveScheduleToEstimate(entry, schedule);
     if (!entry) {
       $("scheduleStatus").textContent = "Could not save the schedule on this phone.";
@@ -229,6 +260,24 @@
   }
   function firstName(name) {
     return String(name || "").trim().split(/\s+/)[0] || "";
+  }
+  function jobTextRecord(job) {
+    job = job || {};
+    var total = Number(job.total) || 0;
+    var deposit = Number(job.deposit) || 0;
+    return {
+      name: job.name || "",
+      phone: job.phone || "",
+      amount: total || "",
+      deposit: deposit || "",
+      balance: D.cents(total - deposit) || "",
+      date: job.schedule && job.schedule.date,
+      time: job.schedule && job.schedule.time,
+      address: jobAddress(job),
+      lang: job.lang === "es" ? "es" : "en",
+      status: job.status || "scheduled",
+      source: "job"
+    };
   }
   function confirmText(job) {
     var es = job.lang === "es";
@@ -463,8 +512,9 @@
   function jobCard(job) {
     var tel = D.telHref(job.phone);
     var addr = jobAddress(job);
-    var mapsApple = addr ? "https://maps.apple.com/?daddr=" + encodeURIComponent(addr) : "";
-    var mapsGoogle = addr ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(addr) : "";
+    var dest = (job.lat != null && job.lng != null) ? (job.lat + "," + job.lng) : addr;
+    var mapsApple = dest ? "https://maps.apple.com/?daddr=" + encodeURIComponent(dest) : "";
+    var mapsGoogle = dest ? "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(dest) : "";
     var remind = D.smsHref(job.phone, reminderText(job));
     return '<article class="lead-card job-card" data-job-open="' + esc(job.id) + '">' +
       '<div class="saved-top"><div class="saved-name">' + esc(job.name || "No name") + "</div>" +
@@ -565,6 +615,8 @@
     $("editJobTime").value = job.schedule.time || "08:00";
     $("editJobDuration").value = String(job.schedule.duration || 480);
     $("editJobCrew").value = job.schedule.notes || "";
+    if ($("editJobAddr")) $("editJobAddr").value = job.addr || "";
+    if ($("editJobCity")) $("editJobCity").value = job.city || "";
     $("jobEditCard").scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -616,7 +668,7 @@
       return;
     }
     if (window.DeluxQuo) {
-      window.DeluxQuo.openText({ phone: job.phone, text: confirmText(job), kind: "Schedule confirmation" });
+      window.DeluxQuo.openText({ phone: job.phone, kind: "Schedule confirmation", template: "confirm", record: jobTextRecord(job) });
       return;
     }
     window.location.href = D.smsHref(job.phone, confirmText(job));
@@ -645,6 +697,17 @@
     var entry = findEstimate(editTarget.id);
     if (!entry) return;
     saveScheduleToEstimate(entry, schedule);
+    if ($("editJobAddr")) {
+      entry.cust = entry.cust || {};
+      entry.cust.addr = $("editJobAddr").value.trim();
+      entry.cust.city = $("editJobCity") ? $("editJobCity").value.trim() : (entry.cust.city || "");
+      var editPick = window.DeluxAddress && window.DeluxAddress.pick("editJobAddr");
+      entry.lat = editPick ? editPick.lat : null;
+      entry.lng = editPick ? editPick.lng : null;
+      var saved = D.loadSaved();
+      saved.forEach(function (row, i) { if (row.id === entry.id) saved[i] = entry; });
+      D.persistSaved(saved);
+    }
     $("jobEditCard").hidden = true;
     editTarget = null;
     renderCalendar();
@@ -661,14 +724,14 @@
     var jobText = ev.target.closest ? ev.target.closest("[data-job-text]") : null;
     if (jobText) {
       var textJob = jobFromEstimate(findEstimate(jobText.dataset.jobText));
-      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, text: "", kind: "Job text" });
+      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, kind: "Job text", record: jobTextRecord(textJob) });
       return;
     }
     var jobRemind = ev.target.closest ? ev.target.closest("[data-job-remind]") : null;
     if (jobRemind) {
       var remindJob = jobFromEstimate(findEstimate(jobRemind.dataset.jobRemind));
       if (remindJob && window.DeluxQuo) {
-        window.DeluxQuo.openText({ phone: remindJob.phone, text: reminderText(remindJob), kind: "Day-before reminder" });
+        window.DeluxQuo.openText({ phone: remindJob.phone, kind: "Day-before reminder", template: "reminder", record: jobTextRecord(remindJob) });
       }
       return;
     }
@@ -722,7 +785,7 @@
     $("jobDoneModal").hidden = true;
     var job = doneJobId ? jobFromEstimate(findEstimate(doneJobId)) : null;
     if (job && window.DeluxQuo) {
-      window.DeluxQuo.openText({ phone: job.phone, text: balanceText(job), kind: "Balance text" });
+      window.DeluxQuo.openText({ phone: job.phone, kind: "Balance text", template: "balance", record: jobTextRecord(job) });
     }
   });
 
@@ -782,6 +845,7 @@
 
   window.addEventListener("online", flushQueue);
   fillForm(currentScheduleRecord() && currentScheduleRecord().schedule);
+  if ($("jobAddr") && !$("jobAddr").value) $("jobAddr").value = (D.getCust() && D.getCust().addr) || "";
   renderBanner();
   flushQueue();
 })();
