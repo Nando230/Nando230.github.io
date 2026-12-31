@@ -27,6 +27,13 @@
     });
     $("quoteBackBtn").textContent = step === 1 ? "Home" : "Back";
     $("quoteNextBtn").textContent = step === 4 ? "Send estimate" : "Next";
+    $("quoteNextBtn").hidden = step === 4;
+    $("quoteNav").classList.toggle("send-step", step === 4);
+    if ($("sendEstimateBtn")) $("sendEstimateBtn").hidden = step !== 4;
+    if ($("sheetMore")) {
+      $("sheetMore").hidden = true;
+      if ($("sheetMoreBtn")) $("sheetMoreBtn").setAttribute("aria-expanded", "false");
+    }
     try { localStorage.setItem(STEP_KEY, String(step)); } catch (e) {}
     window.scrollTo(0, 0);
   }

@@ -714,11 +714,22 @@
   body.quotes-mode #savedCard{display:block}
   body.quote-mode #homePanel, body.quote-mode #savedCard, body.quote-mode #moreSection, body.quote-mode #moreBtn, body.quote-mode #alertCard{display:none}
   body.quote-mode[data-step="1"] #measureCard, body.quote-mode[data-step="1"] #lanaiCard, body.quote-mode[data-step="1"] #quoteCard, body.quote-mode[data-step="1"] #sheet{display:none}
-  body.quote-mode[data-step="1"] #sheetCard .sheet-wrap, body.quote-mode[data-step="1"] #sheetCard .approve-box, body.quote-mode[data-step="1"] #sheetCard .dl-row, body.quote-mode[data-step="1"] #sendEstimateBtn{display:none}
+  body.quote-mode[data-step="1"] #sheetCard .sheet-wrap, body.quote-mode[data-step="1"] #sheetCard .approve-box, body.quote-mode[data-step="1"] #sheetCard .send-actions, body.quote-mode[data-step="1"] #sendEstimateBtn{display:none}
   body.quote-mode[data-step="2"] #quoteCard, body.quote-mode[data-step="2"] #sheetCard{display:none}
   body.quote-mode[data-step="3"] #measureCard, body.quote-mode[data-step="3"] #lanaiCard, body.quote-mode[data-step="3"] #sheetCard{display:none}
   body.quote-mode[data-step="4"] #measureCard, body.quote-mode[data-step="4"] #lanaiCard, body.quote-mode[data-step="4"] #quoteCard, body.quote-mode #saveAsNewBtn, body.quote-mode #saveStatus, body.quote-mode #shareSheet{display:none}
   body.quote-mode[data-step="4"] #sheetCard .cust-grid, body.quote-mode[data-step="4"] #sheetCard .optional-fields, body.quote-mode[data-step="4"] #sheetCard .lang-toggle, body.quote-mode[data-step="4"] #sheetCard h2, body.quote-mode[data-step="4"] #sheetCard .hint{display:none}
+  .send-actions{display:none}
+  body.quote-mode[data-step="4"] .send-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 12px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:8;background:var(--card);padding:2px 0 8px}
+  body.quote-mode[data-step="4"] #sendEstimateBtn{display:flex;align-items:center;justify-content:center;width:100%;margin:0;min-height:56px;background:var(--accent);color:#fff;font-size:18px}
+  body.quote-mode[data-step="4"] #sheetMoreBtn{min-width:88px;min-height:56px;padding:0 16px}
+  body.quote-mode[data-step="4"] #sheetMore{grid-column:1/-1;margin-top:0}
+  body.quote-mode[data-step="4"] .sheet-wrap{margin-top:0}
+  .quote-nav.send-step{grid-template-columns:1fr}
+  .send-actions .overflow-menu .dl-text{background:var(--accent);color:#fff;border:none}
+  .send-actions .overflow-menu .dl-copytext{background:var(--card);color:var(--ink);border:2px solid var(--line)}
+  .send-actions .overflow-menu .dl-img{background:#d40000;color:#fff;border:none}
+  .send-actions .overflow-menu .dl-pdf{background:var(--navy);color:#fff;border:none}
   body.quote-mode #sheetCard .approve-box{display:none}
   body.quote-mode.show-sign #sheetCard .approve-box{display:block}
   body.quote-mode #housePreviewSlot{display:none}
@@ -791,10 +802,6 @@
   .overflow-menu button.on{border-color:var(--accent);background:var(--accent-soft)}
   .overflow-menu button.del{color:#d40000}
   .overflow-menu button.del.arm{background:#d40000;color:#fff;border-color:#d40000}
-  .dl-row .overflow-menu .dl-text{background:var(--accent);color:#fff;border:none}
-  .dl-row .overflow-menu .dl-copytext{background:var(--card);color:var(--ink);border:2px solid var(--line)}
-  .dl-row .overflow-menu .dl-img{background:#d40000;color:#fff;border:none}
-  .dl-row .overflow-menu .dl-pdf{background:var(--navy);color:#fff;border:none}
   #sheetMoreBtn{background:var(--card);color:var(--navy);border:1.5px solid var(--line)}
   .job-actions #scheduleMoreBtn{background:var(--card);color:var(--navy);border:1.5px solid var(--line)}
   button.price-tap{display:block;width:100%;border:none;background:transparent;color:inherit;padding:0;cursor:pointer}
