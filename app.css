@@ -709,16 +709,16 @@
   body.quote-mode[data-step="1"] #sheetCard h2, body.quote-mode[data-step="1"] #sheetCard > .hint{display:none}
   body.quote-mode .bar{display:none}
   body.home-mode .bar, body.quotes-mode .bar{display:none}
-  body.home-mode #measureCard, body.home-mode #lanaiCard, body.home-mode #quoteCard, body.home-mode #sheetCard, body.home-mode #savedCard, body.home-mode #moreSection, body.home-mode #moreBtn{display:none}
-  body.quotes-mode #homePanel, body.quotes-mode #measureCard, body.quotes-mode #lanaiCard, body.quotes-mode #quoteCard, body.quotes-mode #sheetCard, body.quotes-mode #moreSection, body.quotes-mode #moreBtn, body.quotes-mode #alertCard{display:none}
+  body.home-mode #measureCard, body.home-mode #lanaiCard, body.home-mode #quoteCard, body.home-mode #sheetCard, body.home-mode #housePreviewCard, body.home-mode #jobPhotosCard, body.home-mode #savedCard, body.home-mode #moreSection, body.home-mode #moreBtn{display:none}
+  body.quotes-mode #homePanel, body.quotes-mode #measureCard, body.quotes-mode #lanaiCard, body.quotes-mode #quoteCard, body.quotes-mode #sheetCard, body.quotes-mode #housePreviewCard, body.quotes-mode #jobPhotosCard, body.quotes-mode #moreSection, body.quotes-mode #moreBtn, body.quotes-mode #alertCard{display:none}
   body.quotes-mode #savedCard{display:block}
   body.quote-mode #homePanel, body.quote-mode #savedCard, body.quote-mode #moreSection, body.quote-mode #moreBtn, body.quote-mode #alertCard{display:none}
-  body.quote-mode[data-step="1"] #measureCard, body.quote-mode[data-step="1"] #lanaiCard, body.quote-mode[data-step="1"] #quoteCard, body.quote-mode[data-step="1"] #sheet{display:none}
+  body.quote-mode[data-step="1"] #measureCard, body.quote-mode[data-step="1"] #lanaiCard, body.quote-mode[data-step="1"] #quoteCard, body.quote-mode[data-step="1"] #sheet, body.quote-mode[data-step="1"] #housePreviewCard, body.quote-mode[data-step="1"] #jobPhotosCard{display:none}
   body.quote-mode[data-step="1"] #sheetCard .sheet-wrap, body.quote-mode[data-step="1"] #sheetCard .approve-box, body.quote-mode[data-step="1"] #sheetCard .send-actions, body.quote-mode[data-step="1"] #sendEstimateBtn{display:none}
-  body.quote-mode[data-step="2"] #quoteCard, body.quote-mode[data-step="2"] #sheetCard{display:none}
-  body.quote-mode[data-step="3"] #measureCard, body.quote-mode[data-step="3"] #lanaiCard, body.quote-mode[data-step="3"] #sheetCard{display:none}
+  body.quote-mode[data-step="2"] #quoteCard, body.quote-mode[data-step="2"] #sheetCard, body.quote-mode[data-step="2"] #jobPhotosCard{display:none}
+  body.quote-mode[data-step="3"] #measureCard, body.quote-mode[data-step="3"] #lanaiCard, body.quote-mode[data-step="3"] #sheetCard, body.quote-mode[data-step="3"] #housePreviewCard, body.quote-mode[data-step="3"] #jobPhotosCard{display:none}
   body.quote-mode[data-step="4"] #measureCard, body.quote-mode[data-step="4"] #lanaiCard, body.quote-mode[data-step="4"] #quoteCard, body.quote-mode #saveAsNewBtn, body.quote-mode #saveStatus, body.quote-mode #shareSheet{display:none}
-  body.quote-mode[data-step="4"] #sheetCard .cust-grid, body.quote-mode[data-step="4"] #sheetCard .optional-fields, body.quote-mode[data-step="4"] #sheetCard .lang-toggle, body.quote-mode[data-step="4"] #sheetCard h2, body.quote-mode[data-step="4"] #sheetCard .hint{display:none}
+  body.quote-mode[data-step="4"] #sheetCard .cust-grid, body.quote-mode[data-step="4"] #sheetCard .optional-fields, body.quote-mode[data-step="4"] #sheetCard h2, body.quote-mode[data-step="4"] #sheetCard > .hint{display:none}
   .send-actions{display:none}
   body.quote-mode[data-step="4"] .send-actions{display:grid;grid-template-columns:1fr auto;gap:8px;margin:0 0 12px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 4px);z-index:8;background:var(--card);padding:2px 0 8px}
   body.quote-mode[data-step="4"] #sendEstimateBtn{display:flex;align-items:center;justify-content:center;width:100%;margin:0;min-height:56px;background:var(--accent);color:#fff;font-size:18px}
@@ -732,7 +732,7 @@
   .send-actions .overflow-menu .dl-pdf{background:var(--navy);color:#fff;border:none}
   body.quote-mode #sheetCard .approve-box{display:none}
   body.quote-mode.show-sign #sheetCard .approve-box{display:block}
-  body.quote-mode #housePreviewSlot{display:none}
+  body.quote-mode #housePreviewCard, body.quote-mode #jobPhotosCard{margin-top:14px}
   .optional-fields{margin-top:8px}
   .optional-fields summary{min-height:44px;font-weight:800;cursor:pointer}
   body{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}

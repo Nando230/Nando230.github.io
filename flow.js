@@ -144,15 +144,11 @@
     if ($("scheduleCard")) $("scheduleCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
   if ($("addHousePhotoBtn")) $("addHousePhotoBtn").addEventListener("click", function () {
-    var preview = document.querySelector('[aria-label="House preview"]');
-    var lanai = $("lanaiCard");
-    if (preview && lanai && preview.parentNode !== lanai.parentNode) lanai.parentNode.insertBefore(preview, lanai.nextSibling);
-    if (preview) {
-      preview.hidden = false;
-      preview.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    var preview = $("housePreviewCard");
+    if (preview) preview.scrollIntoView({ behavior: "smooth", block: "start" });
     if ($("houseShowBtn")) $("houseShowBtn").click();
   });
+  if ($("saveAsNewFromMoreBtn")) $("saveAsNewFromMoreBtn").addEventListener("click", function () { $("saveAsNewBtn").click(); });
 
   var savedRender = D.renderSaved;
   D.renderSaved = function () {

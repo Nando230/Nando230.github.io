@@ -293,6 +293,7 @@
       <div class="overflow-menu" id="sheetMore" hidden>
         <a class="dl-text" id="textCustomer" href="#" hidden>Text customer</a>
         <button type="button" id="saveFromMoreBtn">Save</button>
+        <button type="button" id="saveAsNewFromMoreBtn" hidden>Save as new estimate</button>
         <button type="button" class="dl-pdf" id="dlPdf">Share PDF</button>
         <button type="button" id="signJumpBtn">Sign &amp; deposit</button>
         <button type="button" id="scheduleJumpBtn">Schedule</button>
@@ -419,40 +420,48 @@
       <p class="save-status" id="scheduleStatus" aria-live="polite"></p>
     </section>
 
-    <section class="approve-box" aria-label="Job photos">
-      <h2>Photos</h2>
-      <p class="hint">Take or attach problem-area photos. They stay on this phone and can go on PDF page 2.</p>
-      <div class="photo-pick">
-        <label class="filebtn">Take photo<input id="photoInput" type="file" accept="image/*" capture="environment" /></label>
-        <label class="filebtn">From gallery<input id="photoGallery" type="file" accept="image/*" multiple /></label>
-      </div>
-      <div id="photoList" class="photo-list"></div>
-    </section>
+    <button type="button" class="save-est" id="saveEstimateBtn" hidden>Save estimate for callback</button>
+    <button type="button" class="save-as-new" id="saveAsNewBtn" hidden>Save as new estimate</button>
+    <p class="save-status" id="saveStatus" aria-live="polite"></p>
+    <p class="dl-status" id="dlStatus" aria-live="polite"></p>
+  </section>
 
-    <section class="approve-box" aria-label="House preview">
-      <h2>House preview</h2>
-      <button type="button" class="house-show" id="houseShowBtn">Show customer their new gutters</button>
-      <input id="houseInput" type="file" accept="image/*" capture="environment" hidden />
-      <input id="houseGallery" type="file" accept="image/*" hidden />
-      <div id="houseList" class="house-list"></div>
-    </section>
-    <div class="house-sheet" id="houseSheet" hidden>
-      <div class="house-sheet-card">
-        <button type="button" id="houseCamBtn">Camera</button>
-        <button type="button" id="houseGalBtn">Gallery</button>
-        <button type="button" class="house-sheet-cancel" id="houseSheetCancel">Cancel</button>
-      </div>
-    </div>
-    <div class="ai-progress" id="aiProgress" hidden>
-      <canvas id="aiProgressCanvas"></canvas>
-      <div class="ai-progress-card">
-        <b>Making it real…</b>
-        <p>This usually takes 10–30 seconds. The drawing stays saved if you cancel.</p>
-        <button type="button" id="aiCancelBtn">Cancel</button>
-      </div>
-    </div>
+  <section class="card" id="housePreviewCard" aria-label="House preview">
+    <h2>House preview</h2>
+    <p class="hint">Optional. Take or pick a house photo, draw the gutters, then show the customer.</p>
+    <button type="button" class="house-show" id="houseShowBtn">Show customer their new gutters</button>
+    <input id="houseInput" type="file" accept="image/*" capture="environment" hidden />
+    <input id="houseGallery" type="file" accept="image/*" hidden />
+    <div id="houseList" class="house-list"></div>
+  </section>
 
-    <div class="markup-editor" id="markupEditor" hidden>
+  <section class="card" id="jobPhotosCard" aria-label="Job photos">
+    <h2>Photos</h2>
+    <p class="hint">Take or attach problem-area photos. They stay on this phone and can go on PDF page 2.</p>
+    <div class="photo-pick">
+      <label class="filebtn">Take photo<input id="photoInput" type="file" accept="image/*" capture="environment" /></label>
+      <label class="filebtn">From gallery<input id="photoGallery" type="file" accept="image/*" multiple /></label>
+    </div>
+    <div id="photoList" class="photo-list"></div>
+  </section>
+
+  <div class="house-sheet" id="houseSheet" hidden>
+    <div class="house-sheet-card">
+      <button type="button" id="houseCamBtn">Camera</button>
+      <button type="button" id="houseGalBtn">Gallery</button>
+      <button type="button" class="house-sheet-cancel" id="houseSheetCancel">Cancel</button>
+    </div>
+  </div>
+  <div class="ai-progress" id="aiProgress" hidden>
+    <canvas id="aiProgressCanvas"></canvas>
+    <div class="ai-progress-card">
+      <b>Making it real…</b>
+      <p>This usually takes 10–30 seconds. The drawing stays saved if you cancel.</p>
+      <button type="button" id="aiCancelBtn">Cancel</button>
+    </div>
+  </div>
+
+  <div class="markup-editor" id="markupEditor" hidden>
       <div class="markup-top">
         <button type="button" id="markupCloseBtn" aria-label="Close">Close</button>
         <b id="markupTitle">Front</b>
@@ -531,16 +540,10 @@
       </div>
     </div>
 
-    <div id="photoPage" class="photo-page" hidden aria-hidden="true">
-      <div class="photo-page-h" id="photoPageHead">JOB PHOTOS</div>
-      <div id="photoPageGrid"></div>
-    </div>
-
-    <button type="button" class="save-est" id="saveEstimateBtn" hidden>Save estimate for callback</button>
-    <button type="button" class="save-as-new" id="saveAsNewBtn" hidden>Save as new estimate</button>
-    <p class="save-status" id="saveStatus" aria-live="polite"></p>
-    <p class="dl-status" id="dlStatus" aria-live="polite"></p>
-  </section>
+  <div id="photoPage" class="photo-page" hidden aria-hidden="true">
+    <div class="photo-page-h" id="photoPageHead">JOB PHOTOS</div>
+    <div id="photoPageGrid"></div>
+  </div>
 
   <section class="card" id="savedCard" hidden aria-label="Saved estimates and callbacks">
     <h2>Saved / Callbacks</h2>

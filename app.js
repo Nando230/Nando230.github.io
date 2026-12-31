@@ -1080,6 +1080,7 @@ if ("serviceWorker" in navigator) {
     var href = smsHref(cust.phone, callbackText(currentTextData(c)));
     $("textCustomer").href = href || "#";
     $("saveAsNewBtn").hidden = !loadedId;
+    if ($("saveAsNewFromMoreBtn")) $("saveAsNewFromMoreBtn").hidden = !loadedId;
     $("saveEstimateBtn").textContent = loadedId ? "Update saved estimate" : "Save estimate for callback";
     fitSheet(hasTela);
   }

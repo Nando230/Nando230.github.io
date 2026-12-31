@@ -1501,6 +1501,11 @@
       fitView();
       drawEditor();
       updateButtons();
+      requestAnimationFrame(function () {
+        if ($("markupEditor").hidden) return;
+        fitView();
+        drawEditor();
+      });
     };
     img.src = photo.dataUrl;
   }
@@ -1601,6 +1606,7 @@
   function addHouseFiles(fileList) {
     var files = Array.prototype.slice.call(fileList || []);
     if (!files.length) return Promise.resolve();
+    hideHouseSheet();
     var file = files[0];
     var label = houses.length ? nextSideLabel() : "Front";
     side = label;
