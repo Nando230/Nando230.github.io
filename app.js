@@ -2207,6 +2207,24 @@ if ("serviceWorker" in navigator) {
     paintAddedToday();
     $("intakeName").focus();
   }
+  function leadLastContact(lead) {
+    lead = lead || {};
+    var last = Number(lead.textedAt) || 0;
+    (lead.log || []).forEach(function (row) {
+      if (!row || !row.at) return;
+      var note = String(row.note || row.outcome || "").toLowerCase();
+      if (/text|call|called/.test(note)) last = Math.max(last, Number(row.at) || 0);
+    });
+    return last;
+  }
+  function leadQuietLongEnough(record) {
+    record = record || {};
+    var created = Number(record.createdAt) || 0;
+    var contact = Number(record.lastContactAt || record.textedAt) || 0;
+    var stamp = Math.max(created, contact);
+    if (!stamp) return false;
+    return Date.now() - stamp >= 30 * 24 * 60 * 60 * 1000;
+  }
   function leadTextRecord(lead) {
     lead = lead || {};
     return {
@@ -2221,6 +2239,8 @@ if ("serviceWorker" in navigator) {
       kind: lead.kind || "",
       status: lead.status || "",
       textedAt: lead.textedAt || 0,
+      createdAt: lead.createdAt || 0,
+      lastContactAt: leadLastContact(lead),
       leadSource: lead.source || "",
       source: "lead"
     };
@@ -2671,6 +2691,10 @@ if ("serviceWorker" in navigator) {
       if (leadFilter === "open") return e.status !== "not" && e.status !== "quoted" && e.status !== "optedout";
       if (leadFilter === "appt") return e.status === "appointment";
       if (leadFilter === "queue") return !!e.textedAt && e.status !== "not" && e.status !== "quoted" && e.status !== "ready" && e.status !== "appointment" && e.status !== "optedout";
+      if (leadFilter === "older") {
+        var created = Number(e.createdAt) || 0;
+        return created > 0 && Date.now() - created >= 30 * 24 * 60 * 60 * 1000 && e.status !== "not" && e.status !== "quoted" && e.status !== "optedout" && e.status !== "scheduled" && e.status !== "ready";
+      }
       return e.status !== "optedout" || leadFilter === "all";
     }).sort(function (a, b) {
       if (leadFilter !== "queue") return 0;
@@ -3397,6 +3421,9 @@ if ("serviceWorker" in navigator) {
     { id: "coldFollow", name: "Cold follow-up", builtin: true,
       en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote?",
       es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo para dar seguimiento a mi mensaje anterior. ¿Quiere que pase a darle un precio rápido?" },
+    { id: "checkin", name: "Lead check-in", builtin: true,
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. I'm following up on your gutter inquiry from a while back. Were you able to get the right estimate and get the work done? If not, we're available and happy to help, with free estimates, the best prices and options in the area, and a 10-year labor and 20-year material warranty. Want me to stop by for a quick quote?",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo para dar seguimiento a su consulta de canaletas de hace un tiempo. ¿Pudo conseguir el estimado correcto y hacer el trabajo? Si no, estamos disponibles y con gusto le ayudamos, con estimados gratis, los mejores precios y opciones de la zona, y 10 años de garantía en mano de obra y 20 años en materiales. ¿Quiere que pase a darle un precio rápido?" },
     { id: "past", name: "Past quote follow-up", builtin: true, en: FOLLOW_DEFAULTS.en, es: FOLLOW_DEFAULTS.es },
     { id: "quote", name: "Quote follow-up", builtin: true,
       en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate for {amount}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. Ready to move forward?",
@@ -3501,6 +3528,7 @@ if ("serviceWorker" in navigator) {
     if (record.status === "scheduled" || record.date) return "confirm";
     if (record.status === "sold" || record.signed) return "deposit";
     if (record.kind === "past") return "past";
+    if (record.source === "lead" && leadQuietLongEnough(record) && record.status !== "sold" && record.status !== "scheduled" && record.status !== "completed" && record.status !== "quoted" && record.status !== "ready" && record.status !== "appointment" && record.status !== "optedout") return "checkin";
     if (/angi/i.test(record.leadSource || "") && !record.textedAt) return "angi";
     if (/new inquiry/i.test(record.leadSource || "") && !record.textedAt) return "inquiry";
     if (record.kind === "cold" && record.textedAt) return "coldFollow";
