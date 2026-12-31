@@ -183,6 +183,12 @@
     }).join("");
     if (selected && selected !== "blank") opts.text = window.DeluxText.render(selected, record, lang);
     else if (selected === "blank" && !opts.keepText) opts.text = "";
+    setTimeout(function () {
+      var on = box.querySelector("button.on");
+      if (!on) return;
+      var left = on.getBoundingClientRect().left - box.getBoundingClientRect().left + box.scrollLeft;
+      box.scrollLeft = Math.max(0, left - 8);
+    }, 0);
     box.onclick = function (ev) {
       var btn = ev.target.closest ? ev.target.closest("button[data-tpl]") : null;
       if (!btn) return;
