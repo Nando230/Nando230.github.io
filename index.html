@@ -665,6 +665,8 @@
       <input class="big-input" id="intakeAmount" type="text" inputmode="decimal" />
       <label class="setlab" for="intakeQuoteDate">Quote date</label>
       <input class="big-input" id="intakeQuoteDate" type="date" />
+      <label class="quo-toggle"><input type="checkbox" id="intakeLanai" /> Lanai screen also quoted</label>
+      <input class="big-input" id="intakeLanaiAmt" type="text" inputmode="decimal" placeholder="Lanai screen amount ($)" hidden />
     </div>
     <label class="setlab" for="intakeNotes">Notes (optional)</label>
     <input class="big-input" id="intakeNotes" type="text" />
@@ -829,6 +831,7 @@
       <label class="setlab" for="tplEs">Español</label>
       <textarea class="paste" id="tplEs"></textarea>
       <button type="button" class="save-est" id="tplSaveBtn">Save template</button>
+      <button type="button" class="save-as-new" id="tplResetBtn">Reset to default</button>
       <button type="button" class="save-as-new" id="tplDeleteBtn">Delete template</button>
       <p class="save-status" id="tplStatus" aria-live="polite"></p>
     </section>
