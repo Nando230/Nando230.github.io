@@ -180,6 +180,9 @@
       if ($("jobAddr")) $("jobAddr").value = row.street;
       if (cityEl) cityEl.value = row.city;
       if ($("custCity")) $("custCity").value = row.city;
+      if ($("custCityName")) $("custCityName").value = row.cityName || "";
+      if ($("custState")) $("custState").value = row.stateCode || "FL";
+      if ($("custZip")) $("custZip").value = row.zip || "";
     } else if (input.id === "editJobAddr") {
       input.value = row.street;
       if (cityEl) cityEl.value = row.city;
