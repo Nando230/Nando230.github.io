@@ -1242,7 +1242,8 @@ if ("serviceWorker" in navigator) {
           balance: calc().balance, address: [cust.addr, cust.city].filter(Boolean).join(", "),
           quoteDate: cust.date, lang: quoteLang, status: quoteSign ? "sold" : "quoted",
           signed: !!quoteSign, source: "saved"
-        }
+        },
+        onSent: function () { clearFollowUpsForPhone(cust.phone, "Text sent"); }
       });
       return;
     }
@@ -1379,6 +1380,23 @@ if ("serviceWorker" in navigator) {
   function leadClosed(e) {
     return !e || e.status === "not" || e.status === "quoted" || e.status === "optedout" || e.status === "scheduled" || e.status === "ready";
   }
+  var ALERT_DISMISS_KEY = "delux-alert-dismiss-v1";
+  function readDismissals() {
+    try { return JSON.parse(localStorage.getItem(ALERT_DISMISS_KEY) || "{}") || {}; }
+    catch (e) { return {}; }
+  }
+  function writeDismissals(map) {
+    try { localStorage.setItem(ALERT_DISMISS_KEY, JSON.stringify(map)); } catch (e) {}
+  }
+  function alertKey(item) {
+    if (!item) return "";
+    if (item.kind === "job") return "job:" + item.id + ":" + (item.jobDate || "");
+    if (item.kind === "expire") return "expire:" + item.id;
+    return "follow:" + item.source + ":" + item.id + ":" + (item.followUp || "");
+  }
+  function alertDismissed(item) {
+    return !!readDismissals()[alertKey(item)];
+  }
   function alertItems() {
     var today = todayIso();
     var tomorrow = addDaysIso(today, 1);
@@ -1390,15 +1408,17 @@ if ("serviceWorker" in navigator) {
       var due = dueKind(e.followUp);
       var left = daysLeft(e);
       if (!due && !(left > 0 && left <= 7)) return;
-      seen[key] = true;
-      items.push({
+      var item = {
         kind: due ? "follow" : "expire",
         source: "estimate",
         id: e.id,
+        followUp: e.followUp || "",
         name: (e.cust && e.cust.name) || "No name",
         due: due,
         detail: due ? (due === "today" ? "Due today" : "Overdue") : (left === 1 ? "Expires in 1 day" : "Expires in " + left + " days")
-      });
+      };
+      if (alertDismissed(item)) return;
+      items.push(item);
     });
     loadLeads().forEach(function (e) {
       if (leadClosed(e)) return;
@@ -1406,15 +1426,18 @@ if ("serviceWorker" in navigator) {
       if (!due) return;
       var key = phoneKeyAlert(e.phone) || ("lead:" + e.id);
       if (seen[key]) return;
-      seen[key] = true;
-      items.push({
+      var item = {
         kind: "follow",
         source: "lead",
         id: e.id,
+        followUp: e.followUp || "",
         name: e.name || "No name",
         due: due,
         detail: due === "today" ? "Due today" : "Overdue"
-      });
+      };
+      if (alertDismissed(item)) return;
+      seen[key] = true;
+      items.push(item);
     });
     loadSaved().forEach(function (e) {
       if (!e.schedule || !e.schedule.date || e.status === "completed" || e.status === "canceled") return;
@@ -1423,13 +1446,15 @@ if ("serviceWorker" in navigator) {
       var when = e.schedule.date === today ? "Today" : "Tomorrow";
       var parts = String(e.schedule.time || "08:00").split(":");
       var clock = new Date(2026, 0, 1, +parts[0], +parts[1] || 0).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
-      items.push({
+      var jobItem = {
         kind: "job",
         source: "job",
         id: e.id,
+        jobDate: e.schedule.date,
         name: (e.cust && e.cust.name) || "Customer",
         detail: when + " " + clock
-      });
+      };
+      if (!alertDismissed(jobItem)) items.push(jobItem);
     });
     return items;
   }
@@ -1472,7 +1497,7 @@ if ("serviceWorker" in navigator) {
       card.hidden = false;
       $("alertSummary").textContent = alertSummary(items);
       $("alertRows").innerHTML = items.map(function (it, i) {
-        return '<button type="button" class="alert-row" data-alert-i="' + i + '"><b>' + escHtml(it.name) + "</b><span>" + escHtml(it.detail) + "</span></button>";
+        return '<div class="alert-row" data-alert-row="' + i + '"><button type="button" class="alert-open" data-alert-i="' + i + '"><b>' + escHtml(it.name) + "</b><span>" + escHtml(it.detail) + '</span></button><button type="button" class="alert-done" data-alert-done="' + i + '" aria-label="Done">×</button></div>';
       }).join("");
       card._items = items;
     } finally {
@@ -1609,13 +1634,146 @@ if ("serviceWorker" in navigator) {
     renderSaved();
     $("savedCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
+  var alertUndo = null;
+  var alertUndoTimer = null;
+  function showAlertUndo(text) {
+    if ($("alertUndoText")) $("alertUndoText").textContent = text || "Alert cleared.";
+    if ($("alertUndoBar")) $("alertUndoBar").hidden = false;
+    if (alertUndoTimer) clearTimeout(alertUndoTimer);
+    alertUndoTimer = setTimeout(function () {
+      alertUndo = null;
+      if ($("alertUndoBar")) $("alertUndoBar").hidden = true;
+    }, 8000);
+  }
+  function clearFollowUpRecord(source, id, note) {
+    if (source === "estimate") {
+      var saved = loadSaved();
+      saved.forEach(function (e) {
+        if (e.id !== id) return;
+        e.followUp = "";
+        e.updatedAt = Date.now();
+        e.log = e.log || [];
+        e.log.push({ at: Date.now(), outcome: "handled", note: note || "Follow-up handled" });
+      });
+      persistSaved(saved);
+    } else {
+      var leads = loadLeads();
+      leads.forEach(function (e) {
+        if (e.id !== id) return;
+        e.followUp = "";
+        e.updatedAt = Date.now();
+        e.log = e.log || [];
+        e.log.push({ at: Date.now(), outcome: "handled", note: note || "Follow-up handled" });
+      });
+      persistLeads(leads);
+    }
+  }
+  function clearFollowUpsForPhone(phone, note) {
+    var key = phoneKeyAlert(phone);
+    if (!key) return;
+    var saved = loadSaved();
+    var savedChanged = false;
+    saved.forEach(function (e) {
+      if (phoneKeyAlert(e.cust && e.cust.phone) !== key || !dueKind(e.followUp)) return;
+      e.followUp = "";
+      e.updatedAt = Date.now();
+      e.log = e.log || [];
+      e.log.push({ at: Date.now(), outcome: "handled", note: note || "Follow-up handled" });
+      savedChanged = true;
+    });
+    if (savedChanged) persistSaved(saved);
+    var leads = loadLeads();
+    var leadChanged = false;
+    leads.forEach(function (e) {
+      if (phoneKeyAlert(e.phone) !== key || !dueKind(e.followUp)) return;
+      e.followUp = "";
+      e.updatedAt = Date.now();
+      e.log = e.log || [];
+      e.log.push({ at: Date.now(), outcome: "handled", note: note || "Follow-up handled" });
+      leadChanged = true;
+    });
+    if (leadChanged) persistLeads(leads);
+    renderSaved();
+    renderLeads();
+    renderAlerts();
+  }
+  function dismissAlertItem(item, animateRow) {
+    if (!item) return;
+    var snap = { item: item, followUp: item.followUp || "", dismiss: readDismissals() };
+    if (item.kind === "follow") clearFollowUpRecord(item.source, item.id, "Follow-up handled");
+    var map = readDismissals();
+    map[alertKey(item)] = todayIso();
+    writeDismissals(map);
+    alertUndo = snap;
+    var row = animateRow;
+    if (row) row.classList.add("leaving");
+    setTimeout(function () { renderAlerts(); }, row ? 180 : 0);
+    showAlertUndo(item.kind === "follow" ? "Follow-up done." : "Alert dismissed.");
+  }
   if ($("alertRows")) $("alertRows").addEventListener("click", function (ev) {
+    var done = ev.target.closest ? ev.target.closest("button[data-alert-done]") : null;
+    if (done && $("alertCard")._items) {
+      dismissAlertItem($("alertCard")._items[+done.dataset.alertDone], done.closest(".alert-row"));
+      return;
+    }
     var btn = ev.target.closest ? ev.target.closest("button[data-alert-i]") : null;
     if (!btn || !$("alertCard")._items) return;
     openAlertItem($("alertCard")._items[+btn.dataset.alertI]);
   });
+  if ($("alertRows")) $("alertRows").addEventListener("touchstart", function (ev) {
+    var row = ev.target.closest ? ev.target.closest(".alert-row") : null;
+    if (!row || !ev.touches[0]) return;
+    row._swipeX = ev.touches[0].clientX;
+  }, { passive: true });
+  if ($("alertRows")) $("alertRows").addEventListener("touchend", function (ev) {
+    var row = ev.target.closest ? ev.target.closest(".alert-row") : null;
+    if (!row || row._swipeX == null || !ev.changedTouches[0] || !$("alertCard")._items) return;
+    var dx = ev.changedTouches[0].clientX - row._swipeX;
+    row._swipeX = null;
+    if (dx < -56) dismissAlertItem($("alertCard")._items[+row.dataset.alertRow], row);
+  });
   if ($("alertSnooze")) $("alertSnooze").addEventListener("click", function () {
-    try { localStorage.setItem("delux-alert-snooze", todayIso()); } catch (e) {}
+    var items = ($("alertCard") && $("alertCard")._items) || alertItems();
+    var before = readDismissals();
+    var map = readDismissals();
+    items.forEach(function (item) { map[alertKey(item)] = todayIso(); });
+    writeDismissals(map);
+    alertUndo = { card: true, dismiss: before };
+    renderAlerts();
+    showAlertUndo("Alerts dismissed.");
+  });
+  if ($("alertUndoBtn")) $("alertUndoBtn").addEventListener("click", function () {
+    if (!alertUndo) return;
+    if (alertUndo.card && alertUndo.items) {
+      alertUndo.items.forEach(function (item) {
+        if (item.kind !== "follow") return;
+        if (item.source === "estimate") {
+          var saved = loadSaved();
+          saved.forEach(function (e) { if (e.id === item.id) e.followUp = item.followUp || ""; });
+          persistSaved(saved);
+        } else {
+          var leads = loadLeads();
+          leads.forEach(function (e) { if (e.id === item.id) e.followUp = item.followUp || ""; });
+          persistLeads(leads);
+        }
+      });
+    } else if (alertUndo.item && alertUndo.item.kind === "follow") {
+      var item = alertUndo.item;
+      if (item.source === "estimate") {
+        var savedOne = loadSaved();
+        savedOne.forEach(function (e) { if (e.id === item.id) e.followUp = alertUndo.followUp || ""; });
+        persistSaved(savedOne);
+      } else {
+        var leadsOne = loadLeads();
+        leadsOne.forEach(function (e) { if (e.id === item.id) e.followUp = alertUndo.followUp || ""; });
+        persistLeads(leadsOne);
+      }
+    }
+    if (alertUndo.dismiss) writeDismissals(alertUndo.dismiss);
+    alertUndo = null;
+    if ($("alertUndoBar")) $("alertUndoBar").hidden = true;
+    renderSaved();
+    renderLeads();
     renderAlerts();
   });
   document.addEventListener("visibilitychange", function () {
@@ -1678,12 +1836,17 @@ if ("serviceWorker" in navigator) {
       var found = null;
       loadSaved().forEach(function (row) { if (row.id === id) found = row; });
       if (!found || !window.DeluxQuo) return;
-      if (callBtn) { window.DeluxQuo.openCall(found.cust && found.cust.phone); return; }
+      if (callBtn) {
+        window.DeluxQuo.openCall(found.cust && found.cust.phone);
+        clearFollowUpsForPhone(found.cust && found.cust.phone, "Called");
+        return;
+      }
       window.DeluxQuo.openText({
         phone: found.cust && found.cust.phone,
         kind: "Callback text",
         lang: found.lang === "es" ? "es" : "en",
-        record: savedTextRecord(found)
+        record: savedTextRecord(found),
+        onSent: function () { clearFollowUpsForPhone(found.cust && found.cust.phone, "Text sent"); }
       });
       return;
     }
@@ -1731,6 +1894,7 @@ if ("serviceWorker" in navigator) {
     e.status = (e.status === act) ? "open" : act;
     e.updatedAt = Date.now();
     if (e.status === "sold") e.soldAt = Date.now();
+    if (e.status === "sold" || e.status === "scheduled" || e.status === "not") e.followUp = "";
     armedDelete = null;
     if (persistSaved(list)) savedMsg(statusLabel(e.status) + " — " + (e.cust.name || "estimate") + ".");
     renderSaved();
@@ -2606,6 +2770,7 @@ if ("serviceWorker" in navigator) {
       var leadCall = null;
       loadLeads().forEach(function (e) { if (e.id === call.dataset.leadCall) leadCall = e; });
       if (leadCall && window.DeluxQuo) window.DeluxQuo.openCall(leadCall.phone);
+      if (leadCall) clearFollowUpsForPhone(leadCall.phone, "Called");
       return;
     }
     var leadText = ev.target.closest ? ev.target.closest("button[data-lead-text]") : null;
@@ -2617,7 +2782,12 @@ if ("serviceWorker" in navigator) {
         return;
       }
       if (leadRow && window.DeluxQuo) {
-        window.DeluxQuo.openText({ phone: leadRow.phone, kind: "Lead text", record: leadTextRecord(leadRow) });
+        window.DeluxQuo.openText({
+          phone: leadRow.phone,
+          kind: "Lead text",
+          record: leadTextRecord(leadRow),
+          onSent: function () { clearFollowUpsForPhone(leadRow.phone, "Text sent"); }
+        });
       }
       return;
     }
@@ -2709,6 +2879,9 @@ if ("serviceWorker" in navigator) {
     if (act === "callback" && !e.followUp) e.followUp = todayIso();
     if (act === "noanswer" && e.textedAt) e.status = "texted";
     if (act === "optedout") e.followUp = "";
+    if (act === "noanswer" || act === "voicemail" || act === "callback" || act === "not" || act === "appointment" || act === "questions") {
+      if (dueKind(e.followUp)) e.followUp = "";
+    }
     persistLeads(list2);
     renderLeads();
   });
@@ -3404,6 +3577,7 @@ if ("serviceWorker" in navigator) {
     sheetFilename: sheetFilename,
     downloadBlob: downloadBlob,
     dueKind: dueKind,
-    renderAlerts: renderAlerts
+    renderAlerts: renderAlerts,
+    clearFollowUpsForPhone: clearFollowUpsForPhone
   };
 })();

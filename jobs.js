@@ -720,14 +720,25 @@
     var jobText = ev.target.closest ? ev.target.closest("[data-job-text]") : null;
     if (jobText) {
       var textJob = jobFromEstimate(findEstimate(jobText.dataset.jobText));
-      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, kind: "Job text", record: jobTextRecord(textJob) });
+      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({
+        phone: textJob.phone,
+        kind: "Job text",
+        record: jobTextRecord(textJob),
+        onSent: function () { if (D.clearFollowUpsForPhone) D.clearFollowUpsForPhone(textJob.phone, "Text sent"); }
+      });
       return;
     }
     var jobRemind = ev.target.closest ? ev.target.closest("[data-job-remind]") : null;
     if (jobRemind) {
       var remindJob = jobFromEstimate(findEstimate(jobRemind.dataset.jobRemind));
       if (remindJob && window.DeluxQuo) {
-        window.DeluxQuo.openText({ phone: remindJob.phone, kind: "Day-before reminder", template: "reminder", record: jobTextRecord(remindJob) });
+        window.DeluxQuo.openText({
+          phone: remindJob.phone,
+          kind: "Day-before reminder",
+          template: "reminder",
+          record: jobTextRecord(remindJob),
+          onSent: function () { if (D.clearFollowUpsForPhone) D.clearFollowUpsForPhone(remindJob.phone, "Text sent"); }
+        });
       }
       return;
     }
