@@ -40,7 +40,7 @@
   <section class="alert-card" id="alertCard" hidden aria-live="polite">
     <div class="alert-top">
       <b id="alertSummary">Alerts</b>
-      <button type="button" id="alertSnooze">Until tomorrow</button>
+      <button type="button" id="alertSnooze" aria-label="Dismiss alerts">×</button>
     </div>
     <div id="alertRows"></div>
   </section>
@@ -582,6 +582,10 @@
 <div class="undo-bar" id="undoBar" hidden>
   <span>Quote cleared.</span>
   <button type="button" id="undoBtn">Undo</button>
+</div>
+<div class="undo-bar alert-undo" id="alertUndoBar" hidden>
+  <span id="alertUndoText">Alert cleared.</span>
+  <button type="button" id="alertUndoBtn">Undo</button>
 </div>
 
 <div class="undo-bar update-bar" id="updateBar" hidden>
