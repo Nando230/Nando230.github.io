@@ -287,6 +287,21 @@
       <div class="chips" id="colorChips" aria-label="Common colors"></div>
     </details>
 
+    <div class="send-actions" id="sendActions">
+      <button type="button" class="save-est" id="sendEstimateBtn" hidden>Send estimate</button>
+      <button type="button" class="overflow-btn" id="sheetMoreBtn" aria-expanded="false" aria-controls="sheetMore">More</button>
+      <div class="overflow-menu" id="sheetMore" hidden>
+        <a class="dl-text" id="textCustomer" href="#" hidden>Text customer</a>
+        <button type="button" id="saveFromMoreBtn">Save</button>
+        <button type="button" class="dl-pdf" id="dlPdf">Share PDF</button>
+        <button type="button" id="signJumpBtn">Sign &amp; deposit</button>
+        <button type="button" id="scheduleJumpBtn">Schedule</button>
+        <button type="button" class="dl-copytext" id="copyTextBtn">Copy text</button>
+        <button type="button" class="dl-img" id="dlPng">Download Image</button>
+      </div>
+      <button type="button" class="dl-share" id="shareSheet" hidden>Share estimate</button>
+    </div>
+
     <div class="sheet-wrap">
       <div id="sheet" aria-label="Estimate sheet preview">
         <div class="s-top">
@@ -521,24 +536,9 @@
       <div id="photoPageGrid"></div>
     </div>
 
-    <button type="button" class="save-est" id="sendEstimateBtn" hidden>Send estimate</button>
     <button type="button" class="save-est" id="saveEstimateBtn" hidden>Save estimate for callback</button>
     <button type="button" class="save-as-new" id="saveAsNewBtn" hidden>Save as new estimate</button>
     <p class="save-status" id="saveStatus" aria-live="polite"></p>
-
-    <div class="dl-row">
-      <button type="button" class="dl-share" id="shareSheet">Share estimate</button>
-      <button type="button" class="overflow-btn" id="sheetMoreBtn" aria-expanded="false" aria-controls="sheetMore">More</button>
-      <div class="overflow-menu" id="sheetMore" hidden>
-        <a class="dl-text" id="textCustomer" href="#" hidden>Text customer</a>
-        <button type="button" id="saveFromMoreBtn">Save</button>
-        <button type="button" id="signJumpBtn">Sign &amp; deposit</button>
-        <button type="button" id="scheduleJumpBtn">Schedule</button>
-        <button type="button" class="dl-copytext" id="copyTextBtn">Copy text</button>
-        <button type="button" class="dl-img" id="dlPng">Download Image</button>
-        <button type="button" class="dl-pdf" id="dlPdf">Download PDF</button>
-      </div>
-    </div>
     <p class="dl-status" id="dlStatus" aria-live="polite"></p>
   </section>
 

@@ -1205,13 +1205,25 @@ if ("serviceWorker" in navigator) {
   $("dlPdf").addEventListener("click", function () {
     var btn = this; busy(btn, true, "Making PDF…"); setDlStatus("");
     sheetCanvas(2.5).then(function (canvas) {
-      busy(btn, false);
-      if (!window.jspdf || !window.jspdf.jsPDF) { setDlStatus("PDF maker didn't load — use the image."); return; }
+      if (!window.jspdf || !window.jspdf.jsPDF) {
+        busy(btn, false);
+        setDlStatus("PDF maker didn't load — use the image.");
+        return;
+      }
       var img = canvas.toDataURL("image/jpeg", 0.86);
       var w = 612, h = 612 * canvas.height / canvas.width;
       var pdf = new window.jspdf.jsPDF({ unit: "pt", format: [w, h], orientation: h > w ? "portrait" : "landscape" });
       pdf.addImage(img, "JPEG", 0, 0, w, h);
       var finish = function () {
+        var blob = pdf.output("blob");
+        var file = null;
+        try { file = new File([blob], sheetFilename("pdf"), { type: "application/pdf" }); } catch (e) {}
+        busy(btn, false);
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+          navigator.share({ files: [file], title: "Delux Seamless Gutters Estimate" }).catch(function () {});
+          setDlStatus("PDF ready to share.");
+          return;
+        }
         pdf.save(sheetFilename("pdf"));
         setDlStatus("PDF saved — send it to the customer.");
       };
