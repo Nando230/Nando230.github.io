@@ -1575,6 +1575,8 @@ if ("serviceWorker" in navigator) {
         '<div class="saved-meta">' + escHtml(meta) +
           ' · <span class="left' + (e.status !== "sold" && e.status !== "scheduled" && e.status !== "completed" && left <= 5 ? " soon" : "") + '">' + expire + "</span></div>" +
         '<div class="follow"><label>Follow up</label><input type="date" data-saved-follow="' + e.id + '" value="' + escHtml(e.followUp || "") + '" /></div>' +
+        '<label class="quo-toggle"><input type="checkbox" data-saved-lanai="' + e.id + '"' + ((e.lanaiOn || Number(e.tela) > 0) ? " checked" : "") + " /> Lanai screen also quoted</label>" +
+        '<div class="follow"><input type="text" data-saved-lanaiamt="' + e.id + '" inputmode="decimal" placeholder="Lanai screen amount ($)" value="' + escHtml((e.lanaiAmount || e.tela) ? String(e.lanaiAmount || e.tela) : "") + '"' + ((e.lanaiOn || Number(e.tela) > 0) ? "" : " hidden") + " /></div>" +
         (function () {
           var log = (e.log || []).slice(-4).map(function (row) {
             var when = new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -1639,6 +1641,22 @@ if ("serviceWorker" in navigator) {
     });
   });
   $("savedList").addEventListener("change", function (ev) {
+    var lanaiBox = ev.target.closest ? ev.target.closest("input[data-saved-lanai], input[data-saved-lanaiamt]") : null;
+    if (lanaiBox) {
+      var lanaiId = lanaiBox.dataset.savedLanai || lanaiBox.dataset.savedLanaiamt;
+      var lanaiList = loadSaved();
+      lanaiList.forEach(function (row) {
+        if (row.id !== lanaiId) return;
+        var box = document.querySelector('input[data-saved-lanai="' + lanaiId + '"]');
+        var amt = document.querySelector('input[data-saved-lanaiamt="' + lanaiId + '"]');
+        row.lanaiOn = !!(box && box.checked);
+        row.lanaiAmount = row.lanaiOn ? (parseFloat(String((amt && amt.value) || "").replace(/[^0-9.]/g, "")) || 0) : 0;
+        row.updatedAt = Date.now();
+      });
+      persistSaved(lanaiList);
+      renderSaved();
+      return;
+    }
     var inp = ev.target.closest ? ev.target.closest("input[data-saved-follow]") : null;
     if (!inp) return;
     var list = loadSaved();
@@ -1731,9 +1749,13 @@ if ("serviceWorker" in navigator) {
     en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. We're installing seamless gutters in your area and offering free estimates, with the best prices and options around. We take all major credit cards with no card fees, Zelle, or cash, and only 10% down to schedule. Want me to swing by for a quick quote? Reply STOP to opt out.",
     es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Estamos instalando canaletas seamless en su área y ofrecemos estimados gratis, con los mejores precios y opciones de la zona. Aceptamos todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y solo 10% de depósito para agendar. ¿Quiere que pase a darle un precio rápido? Responda STOP para no recibir más mensajes."
   };
-  var FOLLOW_DEFAULTS = {
+  var FOLLOW_DEFAULTS_OLD = {
     en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate{amount_phrase}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. We give you the best prices and options in the area, plus a 10-year labor and 20-year material warranty. Ready to move forward? I can get you scheduled this week. Reply STOP to opt out.",
     es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas{amount_phrase}. ¿Tiene alguna pregunta? Puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. Tenemos los mejores precios y opciones, con 10 años de garantía en mano de obra y 20 en material. ¿Listo para seguir? Lo agendo esta semana. Responda STOP para no recibir más mensajes."
+  };
+  var FOLLOW_DEFAULTS = {
+    en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate{amount_phrase}{lanai_phrase}. Any questions I can answer? Don't forget you can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. We give you the best prices and options in the area, plus a 10-year labor and 20-year material warranty. Ready to move forward? I can get you scheduled this week.",
+    es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas{amount_phrase}{lanai_phrase}. ¿Tiene alguna pregunta? No olvide que puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. Tenemos los mejores precios y opciones de la zona, además de 10 años de garantía en mano de obra y 20 años en materiales. ¿Listo para seguir? Lo puedo agendar esta semana."
   };
   var intakeLang = settings.lastLang === "es" ? "es" : "en";
   var intakeKind = settings.intakeKind === "past" ? "past" : "cold";
@@ -1767,18 +1789,35 @@ if ("serviceWorker" in navigator) {
     return moneySmart(n);
   }
   function amountPhrase(lead, es) {
-    var amt = quoteMoney(lead.quoteAmount);
-    var date = lead.quoteDate ? fmtDate(lead.quoteDate) : "";
-    if (es) {
-      if (amt && date) return " por " + amt + " del " + date;
-      if (amt) return " por " + amt;
-      if (date) return " del " + date;
-      return "";
+    var amt = quoteMoney(lead.quoteAmount != null ? lead.quoteAmount : lead.amount);
+    if (!amt) return "";
+    return (es ? " por " : " for ") + amt;
+  }
+  function lanaiPhrase(record, es) {
+    if (!record || !record.lanaiOn) return "";
+    var amt = quoteMoney(record.lanaiAmount);
+    if (es) return amt ? " y su estimado de tela de lanai por " + amt : " y su estimado de tela de lanai";
+    return amt ? " and your lanai screen estimate for " + amt : " and your lanai screen estimate";
+  }
+  function withStop(text, es) {
+    var line = es ? "Responda STOP para no recibir más mensajes." : "Reply STOP to opt out.";
+    var body = String(text || "").trim();
+    if (!body) return line;
+    if (body.indexOf(line) >= 0) return body;
+    return body + " " + line;
+  }
+  function migrateFollowTemplates() {
+    var changed = false;
+    if (settings.followEn === FOLLOW_DEFAULTS_OLD.en) { settings.followEn = FOLLOW_DEFAULTS.en; changed = true; }
+    if (settings.followEs === FOLLOW_DEFAULTS_OLD.es) { settings.followEs = FOLLOW_DEFAULTS.es; changed = true; }
+    if (Array.isArray(settings.templates)) {
+      settings.templates.forEach(function (row) {
+        if (!row || row.id !== "past") return;
+        if (row.en === FOLLOW_DEFAULTS_OLD.en) { row.en = FOLLOW_DEFAULTS.en; changed = true; }
+        if (row.es === FOLLOW_DEFAULTS_OLD.es) { row.es = FOLLOW_DEFAULTS.es; changed = true; }
+      });
     }
-    if (amt && date) return " for " + amt + " on " + date;
-    if (amt) return " for " + amt;
-    if (date) return " on " + date;
-    return "";
+    if (changed) saveSettings();
   }
   function leadPhotoKey(id) { return "lead:" + id; }
   function openLeadDb() {
@@ -1896,7 +1935,7 @@ if ("serviceWorker" in navigator) {
     if ($(id)) $(id).classList.toggle("needs-check", !!on);
   }
   function clearChecks() {
-    ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes"].forEach(function (id) {
+    ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes", "intakeLanaiAmt"].forEach(function (id) {
       markCheck(id, false);
     });
   }
@@ -1929,6 +1968,8 @@ if ("serviceWorker" in navigator) {
     $("intakeSource").value = settings.leadSource || "Paper list";
     if ($("intakeAmount")) $("intakeAmount").value = "";
     if ($("intakeQuoteDate")) $("intakeQuoteDate").value = "";
+    if ($("intakeLanai")) $("intakeLanai").checked = false;
+    if ($("intakeLanaiAmt")) { $("intakeLanaiAmt").value = ""; $("intakeLanaiAmt").hidden = true; }
     intakePhoto = "";
     intakeScan = {};
     if ($("intakeThumb")) { $("intakeThumb").hidden = true; $("intakeThumb").removeAttribute("src"); }
@@ -1947,6 +1988,8 @@ if ("serviceWorker" in navigator) {
       name: lead.name || "",
       phone: lead.phone || "",
       amount: lead.quoteAmount || "",
+      lanaiOn: !!lead.lanaiOn,
+      lanaiAmount: lead.lanaiAmount || "",
       quoteDate: lead.quoteDate || "",
       address: lead.fullAddr || [lead.addr, lead.city].filter(Boolean).join(", "),
       lang: lead.lang === "es" ? "es" : "en",
@@ -1960,12 +2003,16 @@ if ("serviceWorker" in navigator) {
     entry = entry || {};
     var cust = entry.cust || {};
     var grand = Number(entry.grand) || 0;
+    var tela = Number(entry.lanaiAmount || entry.tela) || 0;
+    var gutterAmt = tela > 0 && grand > tela ? cents(grand - tela) : grand;
     var deposit = entry.deposit != null ? Number(entry.deposit) : cents(grand * 0.10);
     var schedule = entry.schedule || {};
     return {
       name: cust.name || "",
       phone: cust.phone || "",
-      amount: grand || "",
+      amount: gutterAmt || "",
+      lanaiOn: !!(entry.lanaiOn || tela > 0),
+      lanaiAmount: tela || "",
       deposit: deposit || "",
       balance: cents(grand - deposit) || "",
       date: schedule.date || "",
@@ -2027,6 +2074,8 @@ if ("serviceWorker" in navigator) {
       lang: intakeLang,
       kind: intakeKind === "past" ? "past" : "cold",
       quoteAmount: intakeKind === "past" ? (parseFloat(String($("intakeAmount").value || "").replace(/[^0-9.]/g, "")) || 0) : 0,
+      lanaiOn: intakeKind === "past" && $("intakeLanai") && $("intakeLanai").checked,
+      lanaiAmount: intakeKind === "past" && $("intakeLanai") && $("intakeLanai").checked ? (parseFloat(String($("intakeLanaiAmt").value || "").replace(/[^0-9.]/g, "")) || 0) : 0,
       quoteDate: intakeKind === "past" ? ($("intakeQuoteDate").value || "") : "",
       gutterSize: intakeKind === "past" ? (intakeScan.gutterSize || "") : "",
       feet: intakeKind === "past" ? (intakeScan.feet || "") : "",
@@ -2211,6 +2260,17 @@ if ("serviceWorker" in navigator) {
       var conf = scanConfidence(confidence, keys[id]);
       markCheck(id, !value || (conf != null && conf < 0.75));
     });
+    var lanaiAmt = fields.lanaiAmount || fields.screenAmount || fields.telaAmount || fields.lanai || "";
+    if ($("intakeLanai") && lanaiAmt !== "" && lanaiAmt != null) {
+      $("intakeLanai").checked = true;
+      if ($("intakeLanaiAmt")) {
+        $("intakeLanaiAmt").hidden = false;
+        $("intakeLanaiAmt").value = String(lanaiAmt).replace(/[^0-9.]/g, "");
+        var lanaiConf = scanConfidence(confidence, "lanaiAmount");
+        if (lanaiConf == null) lanaiConf = scanConfidence(confidence, "screenAmount");
+        markCheck("intakeLanaiAmt", !$("intakeLanaiAmt").value || (lanaiConf != null && lanaiConf < 0.75));
+      }
+    }
     intakeScan = { gutterSize: fields.gutterSize || "", feet: fields.feet || "" };
     if ((fields.gutterSize || fields.feet) && $("intakeNotes") && !$("intakeNotes").value) {
       $("intakeNotes").value = [fields.gutterSize ? fields.gutterSize + " inch" : "", fields.feet ? fields.feet + " ft" : ""].filter(Boolean).join(", ");
@@ -2262,7 +2322,10 @@ if ("serviceWorker" in navigator) {
   });
   if ($("intakeCam")) $("intakeCam").addEventListener("change", function () { takeIntakePhoto(this); });
   if ($("intakeGallery")) $("intakeGallery").addEventListener("change", function () { takeIntakePhoto(this); });
-  ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes"].forEach(function (id) {
+  if ($("intakeLanai")) $("intakeLanai").addEventListener("change", function () {
+    if ($("intakeLanaiAmt")) $("intakeLanaiAmt").hidden = !$("intakeLanai").checked;
+  });
+  ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes", "intakeLanaiAmt"].forEach(function (id) {
     if (!$(id)) return;
     $(id).addEventListener("input", function () { markCheck(id, false); });
   });
@@ -2408,6 +2471,8 @@ if ("serviceWorker" in navigator) {
           '<input type="text" data-lead-state="' + e.id + '" placeholder="State" maxlength="2" value="' + escHtml(place.state || "FL") + '" />' +
           '<input type="text" data-lead-zip="' + e.id + '" placeholder="Zip" inputmode="numeric" maxlength="5" value="' + escHtml(place.zip || "") + '" />' +
           (past ? '<input type="text" data-lead-amount="' + e.id + '" placeholder="Quote amount" inputmode="decimal" value="' + escHtml(e.quoteAmount ? String(e.quoteAmount) : "") + '" />' : "") +
+          (past ? '<label class="quo-toggle"><input type="checkbox" data-lead-lanai="' + e.id + '"' + (e.lanaiOn ? " checked" : "") + " /> Lanai screen also quoted</label>" : "") +
+          (past ? '<input type="text" data-lead-lanaiamt="' + e.id + '" placeholder="Lanai screen amount ($)" inputmode="decimal" value="' + escHtml(e.lanaiAmount ? String(e.lanaiAmount) : "") + '"' + (e.lanaiOn ? "" : " hidden") + " />" : "") +
           (past ? '<input type="date" data-lead-quotedate="' + e.id + '" value="' + escHtml(e.quoteDate || "") + '" />' : "") +
           '<input type="text" data-lead-note="' + e.id + '" placeholder="Notes" value="' + escHtml(e.notes || "") + '" />' +
           '<button type="button" class="save-est" data-lead-save="' + e.id + '">Save changes</button>' +
@@ -2507,6 +2572,10 @@ if ("serviceWorker" in navigator) {
       e.city = cityLineOf(e.cityName, e.state, e.zip);
       e.fullAddr = combinedAddress(e.addr, e.cityName, e.state, e.zip);
       if (amount) e.quoteAmount = parseFloat(String(amount.value || "").replace(/[^0-9.]/g, "")) || 0;
+      var lanai = document.querySelector('input[data-lead-lanai="' + id + '"]');
+      var lanaiAmt = document.querySelector('input[data-lead-lanaiamt="' + id + '"]');
+      if (lanai) e.lanaiOn = !!lanai.checked;
+      if (lanaiAmt) e.lanaiAmount = e.lanaiOn ? (parseFloat(String(lanaiAmt.value || "").replace(/[^0-9.]/g, "")) || 0) : 0;
       if (quoteDate) e.quoteDate = quoteDate.value || "";
       if (note) e.notes = note.value;
       var pick = window.DeluxAddress && window.DeluxAddress.pick(id);
@@ -2519,7 +2588,7 @@ if ("serviceWorker" in navigator) {
   }
   $("leadList").addEventListener("change", function (ev) {
     var follow = ev.target.closest ? ev.target.closest("input[data-lead-follow]") : null;
-    var editField = ev.target.closest ? ev.target.closest("input[data-lead-name], input[data-lead-phone], input[data-lead-addr], input[data-lead-city], input[data-lead-state], input[data-lead-zip], input[data-lead-amount], input[data-lead-quotedate], input[data-lead-note]") : null;
+    var editField = ev.target.closest ? ev.target.closest("input[data-lead-name], input[data-lead-phone], input[data-lead-addr], input[data-lead-city], input[data-lead-state], input[data-lead-zip], input[data-lead-amount], input[data-lead-lanai], input[data-lead-lanaiamt], input[data-lead-quotedate], input[data-lead-note]") : null;
     var list = loadLeads();
     if (editField) {
       var leadId = editField.dataset.leadName || editField.dataset.leadPhone || editField.dataset.leadAddr || editField.dataset.leadCity || editField.dataset.leadState || editField.dataset.leadZip || editField.dataset.leadAmount || editField.dataset.leadQuotedate || editField.dataset.leadNote;
@@ -2604,6 +2673,11 @@ if ("serviceWorker" in navigator) {
       if (act === "ready" && Number(e.quoteAmount) > 0) {
         state.priceCustom = true;
         state.priceCustomAmt = cents(Number(e.quoteAmount));
+      }
+      if (act === "ready" && e.lanaiOn) {
+        state.screenOn = true;
+        state.override = true;
+        state.overrideAmt = cents(Number(e.lanaiAmount) || 0);
       }
       e.status = act === "ready" ? "ready" : "quoted";
       e.updatedAt = Date.now();
@@ -3170,8 +3244,11 @@ if ("serviceWorker" in navigator) {
     text = dropPlaceholder(text, "time", timeOrBlank(record.time, es));
     text = dropPlaceholder(text, "address", String(record.address || "").trim());
     text = dropPlaceholder(text, "quote_date", quoteDate);
-    text = dropPlaceholder(text, "amount_phrase", amountPhrase({ quoteAmount: record.amount, quoteDate: record.quoteDate }, es));
-    return text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").replace(/\s+([,.!?])/g, "$1").trim();
+    text = dropPlaceholder(text, "amount_phrase", amountPhrase({ quoteAmount: record.amount, amount: record.amount }, es));
+    text = dropPlaceholder(text, "lanai_phrase", lanaiPhrase(record, es));
+    text = text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").replace(/\s+([,.!?])/g, "$1").trim();
+    if (id === "past" || id === "cold" || id === "coldFollow" || id === "quote") text = withStop(text, es);
+    return text;
   }
   function defaultTemplateId(record) {
     record = record || {};
@@ -3199,7 +3276,7 @@ if ("serviceWorker" in navigator) {
     if ($("tplDeleteBtn")) $("tplDeleteBtn").hidden = !!current.builtin;
     if ($("tplHints") && !$("tplHints").dataset.ready) {
       $("tplHints").dataset.ready = "1";
-      $("tplHints").innerHTML = ["first_name", "amount", "deposit", "balance", "date", "time", "address", "quote_date"].map(function (key) {
+      $("tplHints").innerHTML = ["first_name", "amount", "amount_phrase", "lanai_phrase", "deposit", "balance", "date", "time", "address", "quote_date"].map(function (key) {
         return '<button type="button" data-tpl-hint="' + key + '">{' + key + "}</button>";
       }).join("");
     }
@@ -3262,6 +3339,24 @@ if ("serviceWorker" in navigator) {
     paintTemplateSettings();
     $("tplStatus").textContent = "Template deleted.";
   });
+  if ($("tplResetBtn")) $("tplResetBtn").addEventListener("click", function () {
+    var base = TEMPLATE_DEFAULTS.filter(function (row) { return row.id === editingTemplateId; })[0];
+    if (!base) {
+      $("tplStatus").textContent = "Only built-in templates can be reset.";
+      return;
+    }
+    var list = templateList();
+    list.forEach(function (row) {
+      if (row.id !== base.id) return;
+      row.name = base.name;
+      row.en = base.en;
+      row.es = base.es;
+    });
+    saveTemplateList(list);
+    paintTemplateSettings();
+    $("tplStatus").textContent = "Template reset to the default.";
+  });
+  migrateFollowTemplates();
   paintTemplateSettings();
 
   window.Delux = {
