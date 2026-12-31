@@ -28,6 +28,7 @@
       <p class="app-kicker">Delux Seamless Gutters</p>
       <h1>Field quote</h1>
     </div>
+    <button type="button" class="formula-chip" id="formulaToggle" aria-expanded="false" aria-controls="formulaCard">Pricing</button>
   </header>
   <nav class="flow" aria-label="Quote steps">
     <button type="button" data-jump="measureCard">Measure</button>
@@ -36,12 +37,14 @@
     <button type="button" data-jump="saveEstimateBtn">Save</button>
   </nav>
 
-  <button type="button" class="due-strip" id="dueStrip" hidden>
-    Due today / Overdue
-    <small id="dueStripSub">Tap to open follow-ups</small>
-  </button>
+  <section class="alert-card" id="alertCard" hidden aria-live="polite">
+    <div class="alert-top">
+      <b id="alertSummary">Alerts</b>
+      <button type="button" id="alertSnooze">Until tomorrow</button>
+    </div>
+    <div id="alertRows"></div>
+  </section>
 
-  <button type="button" class="formula-chip" id="formulaToggle" aria-expanded="false" aria-controls="formulaCard">Pricing</button>
   <section class="formula" id="formulaCard" hidden aria-label="Pricing formula">
     <div>
       <div class="big">Gutter + corners + drops × 11</div>
@@ -55,10 +58,6 @@
   <button type="button" class="callbacks-btn" id="addLeadsHomeBtn">Add leads</button>
   <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
   <button type="button" class="callbacks-btn" id="jobsBtn">Jobs<span class="badge" id="jobsBadge">0</span></button>
-  <button type="button" class="due-strip job-strip" id="jobStrip" hidden>
-    Today's and tomorrow's jobs
-    <small id="jobStripSub">Tap to open the calendar</small>
-  </button>
   <button type="button" class="morebtn tools-toggle" id="toolsBtn" aria-expanded="false" aria-controls="toolsDrawer">More tools</button>
   <div id="toolsDrawer" hidden>
     <div class="navrow">

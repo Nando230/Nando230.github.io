@@ -473,19 +473,9 @@
   }
 
   function renderBanner() {
-    var today = D.todayIso();
-    var tomorrow = addDays(today, 1);
-    var jobs = activeJobs().filter(function (j) { return j.schedule.date === today || j.schedule.date === tomorrow; });
     var badge = String(activeJobs().length);
     if ($("jobsBadge")) $("jobsBadge").textContent = badge;
-    if (!$("jobStrip")) return;
-    if (!jobs.length) { $("jobStrip").hidden = true; return; }
-    $("jobStrip").hidden = false;
-    $("jobStrip").childNodes[0].textContent = "Today and tomorrow · " + jobs.length + " ";
-    $("jobStripSub").textContent = jobs.map(function (j) {
-      var when = j.schedule.date === today ? "Today" : "Tomorrow";
-      return when + " " + timeLabel(j.schedule.time, "en") + " · " + (j.name || "Customer");
-    }).join(" · ");
+    if (D.renderAlerts) D.renderAlerts();
   }
 
   function renderCalendar() {
@@ -674,7 +664,13 @@
     window.location.href = D.smsHref(job.phone, confirmText(job));
   });
   $("jobsBtn").addEventListener("click", openJobs);
-  $("jobStrip").addEventListener("click", openJobs);
+  window.deluxOpenJob = function (id) {
+    openJobs();
+    setTimeout(function () {
+      var card = document.querySelector('[data-job-open="' + id + '"]');
+      if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 50);
+  };
   $("jobPrevMonth").addEventListener("click", function () {
     monthCursor.setMonth(monthCursor.getMonth() - 1);
     renderCalendar();

@@ -93,8 +93,7 @@ if ("serviceWorker" in navigator) {
   };
   var fmtFt = function (n) { return String(Math.round(n * 100) / 100); };
   var todayIso = function () {
-    var d = new Date();
-    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
   };
   var uid = function () { return Date.now() + "-" + Math.random().toString(36).slice(2, 8); };
 
@@ -259,6 +258,7 @@ if ("serviceWorker" in navigator) {
   function persistSaved(list, silent) {
     try {
       writeJson(SAVED_KEY, list);
+      if (!silent && typeof renderAlerts === "function") renderAlerts();
       return true;
     } catch (e) {
       if (!silent) savedMsg("Couldn't save on this phone — storage is full or blocked. Screenshot the sheet so you don't lose it.", true);
@@ -270,8 +270,11 @@ if ("serviceWorker" in navigator) {
     return Array.isArray(list) ? list : [];
   }
   function persistLeads(list) {
-    try { writeJson(LEADS_KEY, list); return true; }
-    catch (e) { leadMsg("Couldn't save leads — storage is full or blocked.", true); return false; }
+    try {
+      writeJson(LEADS_KEY, list);
+      if (typeof renderAlerts === "function") renderAlerts();
+      return true;
+    } catch (e) { leadMsg("Couldn't save leads — storage is full or blocked.", true); return false; }
   }
 
   function snapshotDraft() {
@@ -1360,25 +1363,143 @@ if ("serviceWorker" in navigator) {
     if (!q) return true;
     return String(hay || "").toLowerCase().indexOf(q) >= 0;
   }
-  function renderDueStrip() {
+  function phoneKeyAlert(phone) {
+    var d = String(phone || "").replace(/\D/g, "");
+    if (d.length === 11 && d.charAt(0) === "1") d = d.slice(1);
+    return d;
+  }
+  function addDaysIso(iso, days) {
+    var p = String(iso || "").split("-");
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2] + days));
+    return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0") + "-" + String(d.getUTCDate()).padStart(2, "0");
+  }
+  function estimateClosed(e) {
+    return !e || e.status === "sold" || e.status === "scheduled" || e.status === "completed" || e.status === "not" || e.status === "canceled";
+  }
+  function leadClosed(e) {
+    return !e || e.status === "not" || e.status === "quoted" || e.status === "optedout" || e.status === "scheduled" || e.status === "ready";
+  }
+  function alertItems() {
+    var today = todayIso();
+    var tomorrow = addDaysIso(today, 1);
     var items = [];
+    var seen = {};
     loadSaved().forEach(function (e) {
-      if (e.status === "sold" || e.status === "not") return;
-      var k = dueKind(e.followUp);
-      if (k) items.push(k);
+      if (estimateClosed(e)) return;
+      var key = phoneKeyAlert(e.cust && e.cust.phone) || ("est:" + e.id);
+      var due = dueKind(e.followUp);
+      var left = daysLeft(e);
+      if (!due && !(left > 0 && left <= 7)) return;
+      seen[key] = true;
+      items.push({
+        kind: due ? "follow" : "expire",
+        source: "estimate",
+        id: e.id,
+        name: (e.cust && e.cust.name) || "No name",
+        due: due,
+        detail: due ? (due === "today" ? "Due today" : "Overdue") : (left === 1 ? "Expires in 1 day" : "Expires in " + left + " days")
+      });
     });
     loadLeads().forEach(function (e) {
-      if (e.status === "not" || e.status === "quoted" || e.status === "optedout") return;
-      var k = dueKind(e.followUp);
-      if (k) items.push(k);
+      if (leadClosed(e)) return;
+      var due = dueKind(e.followUp);
+      if (!due) return;
+      var key = phoneKeyAlert(e.phone) || ("lead:" + e.id);
+      if (seen[key]) return;
+      seen[key] = true;
+      items.push({
+        kind: "follow",
+        source: "lead",
+        id: e.id,
+        name: e.name || "No name",
+        due: due,
+        detail: due === "today" ? "Due today" : "Overdue"
+      });
     });
-    var overdue = items.filter(function (k) { return k === "overdue"; }).length;
-    var today = items.filter(function (k) { return k === "today"; }).length;
-    if (!items.length) { $("dueStrip").hidden = true; return; }
-    $("dueStrip").hidden = false;
-    $("dueStrip").childNodes[0].textContent = "Due today / Overdue · " + items.length + " ";
-    $("dueStripSub").textContent = (overdue ? overdue + " overdue" : "") +
-      (overdue && today ? " · " : "") + (today ? today + " today" : "") + " — tap to open";
+    loadSaved().forEach(function (e) {
+      if (!e.schedule || !e.schedule.date || e.status === "completed" || e.status === "canceled") return;
+      if (e.status !== "scheduled" && e.status !== "sold") return;
+      if (e.schedule.date !== today && e.schedule.date !== tomorrow) return;
+      var when = e.schedule.date === today ? "Today" : "Tomorrow";
+      var parts = String(e.schedule.time || "08:00").split(":");
+      var clock = new Date(2026, 0, 1, +parts[0], +parts[1] || 0).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      items.push({
+        kind: "job",
+        source: "job",
+        id: e.id,
+        name: (e.cust && e.cust.name) || "Customer",
+        detail: when + " " + clock
+      });
+    });
+    return items;
+  }
+  function alertSummary(items) {
+    var overdue = items.filter(function (it) { return it.due === "overdue"; }).length;
+    var today = items.filter(function (it) { return it.due === "today"; }).length;
+    var jobs = items.filter(function (it) { return it.kind === "job"; }).length;
+    var expiring = items.filter(function (it) { return it.kind === "expire"; }).length;
+    var bits = [];
+    if (overdue) bits.push(overdue + " overdue");
+    if (today) bits.push(today === 1 ? "1 due today" : today + " due today");
+    if (jobs) bits.push(jobs === 1 ? "1 job today or tomorrow" : jobs + " jobs today or tomorrow");
+    if (expiring) bits.push(expiring === 1 ? "1 quote expiring" : expiring + " quotes expiring");
+    return bits.join(" · ");
+  }
+  function alertSnoozed() {
+    try { return localStorage.getItem("delux-alert-snooze") === todayIso(); }
+    catch (e) { return false; }
+  }
+  var alertRefreshing = false;
+  function renderAlerts() {
+    if (!$("alertCard") || alertRefreshing) return;
+    alertRefreshing = true;
+    try {
+      var items = alertSnoozed() ? [] : alertItems();
+      var card = $("alertCard");
+      if (!items.length) {
+        if (!card.hidden) {
+          card.classList.add("leaving");
+          setTimeout(function () {
+            if (!alertItems().length || alertSnoozed()) {
+              card.hidden = true;
+              card.classList.remove("leaving");
+            }
+          }, 220);
+        } else card.hidden = true;
+        return;
+      }
+      card.classList.remove("leaving");
+      card.hidden = false;
+      $("alertSummary").textContent = alertSummary(items);
+      $("alertRows").innerHTML = items.map(function (it, i) {
+        return '<button type="button" class="alert-row" data-alert-i="' + i + '"><b>' + escHtml(it.name) + "</b><span>" + escHtml(it.detail) + "</span></button>";
+      }).join("");
+      card._items = items;
+    } finally {
+      alertRefreshing = false;
+    }
+  }
+  function renderDueStrip() { renderAlerts(); }
+  function openAlertItem(item) {
+    if (!item) return;
+    if (item.source === "estimate" || item.kind === "expire") {
+      savedFilter = item.kind === "expire" ? "open" : "due";
+      renderSaved();
+      var card = document.getElementById("saved-" + item.id);
+      (card || $("savedCard")).scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    if (item.source === "lead") {
+      leadFilter = "due";
+      renderLeads();
+      openPanel("leadsPanel");
+      setTimeout(function () {
+        var card = document.getElementById("lead-" + item.id);
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 50);
+      return;
+    }
+    if (item.source === "job" && window.deluxOpenJob) window.deluxOpenJob(item.id);
   }
 
   function renderSaved() {
@@ -1399,7 +1520,7 @@ if ("serviceWorker" in navigator) {
       if (savedFilter === "open") return rank(e) === 0;
       if (savedFilter === "sold") return e.status === "sold" || e.status === "scheduled" || e.status === "completed";
       if (savedFilter === "not") return e.status === "not";
-      if (savedFilter === "due") return !!dueKind(e.followUp) && e.status !== "sold" && e.status !== "not";
+      if (savedFilter === "due") return !!dueKind(e.followUp) && !estimateClosed(e);
       return true;
     }).sort(function (a, b) {
       return rank(a) - rank(b) || b.savedAt - a.savedAt;
@@ -1444,7 +1565,7 @@ if ("serviceWorker" in navigator) {
         : left + (left === 1 ? " day" : " days") + " until this unsold quote expires";
       var due = dueKind(e.followUp);
       var dim = (e.status === "sold" || e.status === "scheduled" || e.status === "completed" || e.status === "not") ? " dim" : "";
-      return '<div class="saved-card' + dim + '">' +
+      return '<div class="saved-card' + dim + '" id="saved-' + e.id + '">' +
         '<div class="saved-top"><div class="saved-name">' +
           escHtml((e.cust && e.cust.name) || "No name") +
           '<span class="status-chip ' + escHtml(e.status || "open") + '">' + statusLabel(e.status) + "</span>" +
@@ -1486,11 +1607,27 @@ if ("serviceWorker" in navigator) {
     renderSaved();
     $("savedCard").scrollIntoView({ behavior: "smooth", block: "start" });
   });
-  $("dueStrip").addEventListener("click", function () {
-    savedFilter = "due";
-    renderSaved();
-    $("savedCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  if ($("alertRows")) $("alertRows").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button[data-alert-i]") : null;
+    if (!btn || !$("alertCard")._items) return;
+    openAlertItem($("alertCard")._items[+btn.dataset.alertI]);
   });
+  if ($("alertSnooze")) $("alertSnooze").addEventListener("click", function () {
+    try { localStorage.setItem("delux-alert-snooze", todayIso()); } catch (e) {}
+    renderAlerts();
+  });
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") renderAlerts();
+  });
+  function scheduleAlertMidnight() {
+    var now = new Date();
+    var ny = new Date(now.toLocaleString("en-US", { timeZone: "America/New_York" }));
+    var next = new Date(ny.getFullYear(), ny.getMonth(), ny.getDate() + 1, 0, 0, 5);
+    var wait = Math.max(1000, next.getTime() - ny.getTime());
+    setTimeout(function () { renderAlerts(); scheduleAlertMidnight(); }, wait);
+  }
+  scheduleAlertMidnight();
+  renderAlerts();
   $("savedSearch").addEventListener("input", function (e) {
     savedSearch = e.target.value; renderSaved();
   });
@@ -1513,6 +1650,7 @@ if ("serviceWorker" in navigator) {
     }
     persistSaved(list);
     renderSaved();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
   $("savedList").addEventListener("click", function (ev) {
     var callBtn = ev.target.closest ? ev.target.closest("button[data-saved-call]") : null;
@@ -2237,7 +2375,7 @@ if ("serviceWorker" in navigator) {
       var blob = [e.name, e.phone, e.addr, e.city, e.notes].join(" ");
       if (!matchesSearch(blob, q)) return false;
       if (e.status === "optedout" && leadFilter !== "all") return false;
-      if (leadFilter === "due") return !!dueKind(e.followUp) && e.status !== "not" && e.status !== "optedout";
+      if (leadFilter === "due") return !!dueKind(e.followUp) && !leadClosed(e);
       if (leadFilter === "open") return e.status !== "not" && e.status !== "quoted" && e.status !== "optedout";
       if (leadFilter === "appt") return e.status === "appointment";
       if (leadFilter === "queue") return !!e.textedAt && e.status !== "not" && e.status !== "quoted" && e.status !== "ready" && e.status !== "appointment" && e.status !== "optedout";
@@ -2284,7 +2422,7 @@ if ("serviceWorker" in navigator) {
         "</div>";
       if (leadFilter === "queue") {
         var textedWhen = e.textedAt ? new Date(e.textedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-        return '<div class="lead-card">' +
+        return '<div class="lead-card" id="lead-' + e.id + '">' +
           '<div class="saved-top"><div class="saved-name">' + escHtml(e.name || "No name") +
             '<span class="status-chip">' + leadStatusLabel(e.status) + "</span>" +
             (past ? '<span class="past-tag">Past quote' + (amount ? " · " + amount : "") + "</span>" : "") +
@@ -2308,7 +2446,7 @@ if ("serviceWorker" in navigator) {
         var when = new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
         return "<div>" + escHtml(when + " · " + leadStatusLabel(row.outcome) + (row.note ? " · " + row.note : "")) + "</div>";
       }).join("");
-      return '<div class="lead-card">' +
+      return '<div class="lead-card" id="lead-' + e.id + '">' +
         '<div class="saved-top"><div class="saved-name">' + escHtml(e.name || "No name") +
           '<span class="status-chip">' + leadStatusLabel(e.status) + "</span>" +
           (past ? '<span class="past-tag">Past quote' + (amount ? " · " + amount : "") + "</span>" : "") +
@@ -2529,6 +2667,8 @@ if ("serviceWorker" in navigator) {
     if (editingLeadId === id) editingLeadId = null;
     renderLeads();
     showLeadUndo(gone);
+    if ($("leadsPanel")) $("leadsPanel").hidden = true;
+    window.scrollTo({ top: 0, behavior: "smooth" });
   });
   if ($("leadUndoBtn")) $("leadUndoBtn").addEventListener("click", function () {
     if (!deletedLead) return;
@@ -3168,6 +3308,7 @@ if ("serviceWorker" in navigator) {
     sheetCanvas: sheetCanvas,
     sheetFilename: sheetFilename,
     downloadBlob: downloadBlob,
-    dueKind: dueKind
+    dueKind: dueKind,
+    renderAlerts: renderAlerts
   };
 })();
