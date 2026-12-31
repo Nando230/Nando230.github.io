@@ -1229,10 +1229,17 @@ if ("serviceWorker" in navigator) {
       return;
     }
     if (window.DeluxQuo) {
+      var current = currentTextData(calc());
       window.DeluxQuo.openText({
         phone: cust.phone,
-        text: callbackText(currentTextData(calc())),
-        kind: "Estimate text"
+        kind: "Estimate text",
+        lang: quoteLang,
+        record: {
+          name: cust.name, phone: cust.phone, amount: current.grand, deposit: current.deposit,
+          balance: calc().balance, address: [cust.addr, cust.city].filter(Boolean).join(", "),
+          quoteDate: cust.date, lang: quoteLang, status: quoteSign ? "sold" : "quoted",
+          signed: !!quoteSign, source: "saved"
+        }
       });
       return;
     }
@@ -1518,18 +1525,9 @@ if ("serviceWorker" in navigator) {
       if (callBtn) { window.DeluxQuo.openCall(found.cust && found.cust.phone); return; }
       window.DeluxQuo.openText({
         phone: found.cust && found.cust.phone,
-        text: callbackText({
-          name: found.cust && found.cust.name, addr: found.cust && found.cust.addr,
-          city: found.cust && found.cust.city, color: found.cust && found.cust.color,
-          gutter: found.state ? found.state.gutter : 0, drops: found.state ? found.state.drops : 0,
-          stories: found.state ? found.state.stories : 1, disc: found.state ? found.state.disc : 0,
-          tela: found.tela || 0, override: found.state ? found.state.override : false,
-          lanaiL: found.state ? found.state.lanaiL : 0, lanaiW: found.state ? found.state.lanaiW : 0,
-          size: found.state && found.state.size === 7 ? 7 : 6,
-          lang: found.lang === "es" ? "es" : "en",
-          regular: found.regular || 0, grand: found.grand, deposit: found.deposit != null ? found.deposit : cents(found.grand * 0.10)
-        }),
-        kind: "Callback text"
+        kind: "Callback text",
+        lang: found.lang === "es" ? "es" : "en",
+        record: savedTextRecord(found)
       });
       return;
     }
@@ -1602,6 +1600,11 @@ if ("serviceWorker" in navigator) {
   var intakeLang = settings.lastLang === "es" ? "es" : "en";
   var intakeKind = settings.intakeKind === "past" ? "past" : "cold";
   var intakePhoto = "";
+  var intakeScan = {};
+  var editingLeadId = null;
+  var pendingDeleteId = null;
+  var deletedLead = null;
+  var deletedLeadTimer = null;
   function coldTemplates() {
     return {
       en: String(settings.coldEn || COLD_DEFAULTS.en),
@@ -1675,12 +1678,23 @@ if ("serviceWorker" in navigator) {
       });
     }).catch(function () { return ""; });
   }
-  function compressLeadPhoto(file) {
+  function deleteLeadPhoto(id) {
+    if (!id) return Promise.resolve();
+    return openLeadDb().then(function (db) {
+      return new Promise(function (resolve) {
+        var tx = db.transaction("photos", "readwrite");
+        tx.objectStore("photos").delete(leadPhotoKey(id));
+        tx.oncomplete = function () { resolve(); };
+        tx.onerror = function () { resolve(); };
+      });
+    }).catch(function () {});
+  }
+  function compressLeadPhoto(file, max, quality) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
       var img = new Image();
       img.onload = function () {
-        var max = 1280;
+        max = max || 1600;
         var w = img.width, h = img.height;
         if (w > max || h > max) {
           var s = Math.min(max / w, max / h);
@@ -1690,17 +1704,63 @@ if ("serviceWorker" in navigator) {
         canvas.width = w; canvas.height = h;
         canvas.getContext("2d").drawImage(img, 0, 0, w, h);
         URL.revokeObjectURL(url);
-        resolve(canvas.toDataURL("image/jpeg", 0.72));
+        resolve(canvas.toDataURL("image/jpeg", quality == null ? 0.78 : quality));
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("bad image")); };
       img.src = url;
     });
   }
   function paintIntakeKind() {
+    var past = intakeKind === "past";
     document.querySelectorAll("#intakeKindToggle button").forEach(function (b) {
       b.classList.toggle("on", b.dataset.kind === intakeKind);
     });
-    if ($("pastQuoteFields")) $("pastQuoteFields").hidden = intakeKind !== "past";
+    if ($("pastQuoteFields")) $("pastQuoteFields").hidden = !past;
+    if ($("pastQuoteMoney")) $("pastQuoteMoney").hidden = !past;
+    if ($("intakeKindNow")) $("intakeKindNow").textContent = past ? "Selected: Past quote follow-up" : "Selected: Cold lead";
+    if ($("intakeTitle")) $("intakeTitle").textContent = past ? "New past quote" : "Add leads";
+    if ($("intakeHint")) $("intakeHint").textContent = past
+      ? "Scan the paper quote, check the yellow fields, then save."
+      : "Add a cold lead, then text them.";
+    if ($("intakeNextBtn")) $("intakeNextBtn").textContent = past ? "Save past quote" : "Save & next";
+    if ($("intakeTextBtn")) {
+      $("intakeTextBtn").className = past ? "save-as-new" : "save-est";
+      $("intakeNextBtn").className = past ? "save-est" : "save-as-new";
+    }
+  }
+  function cityLineOf(city, state, zip) {
+    city = String(city || "").trim();
+    state = String(state || "FL").trim().toUpperCase() || "FL";
+    zip = String(zip || "").replace(/\D/g, "").slice(0, 5);
+    if (city && zip) return city + ", " + state + " " + zip;
+    if (city) return city + ", " + state;
+    if (zip) return state + " " + zip;
+    return "";
+  }
+  function combinedAddress(street, city, state, zip) {
+    return [String(street || "").trim(), cityLineOf(city, state, zip)].filter(Boolean).join(", ");
+  }
+  function splitCity(line) {
+    var text = String(line || "").trim();
+    var m = text.match(/^(.*?),\s*([A-Za-z]{2})\s+(\d{5})(?:-\d{4})?$/);
+    if (m) return { city: m[1].trim(), state: m[2].toUpperCase(), zip: m[3] };
+    m = text.match(/^(.*?),\s*([A-Za-z]{2})$/);
+    if (m) return { city: m[1].trim(), state: m[2].toUpperCase(), zip: "" };
+    return { city: text, state: "FL", zip: "" };
+  }
+  function leadPlace(lead) {
+    if (lead && (lead.cityName || lead.zip || lead.state)) {
+      return { city: lead.cityName || "", state: lead.state || "FL", zip: lead.zip || "" };
+    }
+    return splitCity(lead && lead.city);
+  }
+  function markCheck(id, on) {
+    if ($(id)) $(id).classList.toggle("needs-check", !!on);
+  }
+  function clearChecks() {
+    ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes"].forEach(function (id) {
+      markCheck(id, false);
+    });
   }
   function tomorrowIso() {
     var d = new Date();
@@ -1724,31 +1784,65 @@ if ("serviceWorker" in navigator) {
     $("intakeName").value = "";
     $("intakePhone").value = "";
     $("intakeAddr").value = "";
+    if ($("intakeCity")) $("intakeCity").value = "";
+    if ($("intakeState")) $("intakeState").value = "FL";
+    if ($("intakeZip")) $("intakeZip").value = "";
     $("intakeNotes").value = "";
     $("intakeSource").value = settings.leadSource || "Paper list";
     if ($("intakeAmount")) $("intakeAmount").value = "";
     if ($("intakeQuoteDate")) $("intakeQuoteDate").value = "";
     intakePhoto = "";
+    intakeScan = {};
     if ($("intakeThumb")) { $("intakeThumb").hidden = true; $("intakeThumb").removeAttribute("src"); }
     if ($("intakeCam")) $("intakeCam").value = "";
     if ($("intakeGallery")) $("intakeGallery").value = "";
+    if ($("scanStatus")) $("scanStatus").hidden = true;
+    clearChecks();
     paintIntakeKind();
     intakeStatus("");
     paintAddedToday();
     $("intakeName").focus();
   }
+  function leadTextRecord(lead) {
+    lead = lead || {};
+    return {
+      name: lead.name || "",
+      phone: lead.phone || "",
+      amount: lead.quoteAmount || "",
+      quoteDate: lead.quoteDate || "",
+      address: lead.fullAddr || [lead.addr, lead.city].filter(Boolean).join(", "),
+      lang: lead.lang === "es" ? "es" : "en",
+      kind: lead.kind || "",
+      status: lead.status || "",
+      textedAt: lead.textedAt || 0,
+      source: "lead"
+    };
+  }
+  function savedTextRecord(entry) {
+    entry = entry || {};
+    var cust = entry.cust || {};
+    var grand = Number(entry.grand) || 0;
+    var deposit = entry.deposit != null ? Number(entry.deposit) : cents(grand * 0.10);
+    var schedule = entry.schedule || {};
+    return {
+      name: cust.name || "",
+      phone: cust.phone || "",
+      amount: grand || "",
+      deposit: deposit || "",
+      balance: cents(grand - deposit) || "",
+      date: schedule.date || "",
+      time: schedule.time || "",
+      quoteDate: cust.date || "",
+      address: [cust.addr, cust.city].filter(Boolean).join(", "),
+      lang: entry.lang === "es" ? "es" : "en",
+      status: entry.status || "",
+      signed: !!entry.sign,
+      source: "saved"
+    };
+  }
   function coldTextFor(lead) {
-    var es = intakeLang === "es";
-    var first = String(lead.name || "").trim().split(/\s+/)[0] || (es ? "" : "there");
-    var addr = String(lead.addr || "").trim();
-    var text = lead.kind === "past" ? followTemplates()[es ? "es" : "en"] : coldTemplates()[es ? "es" : "en"];
-    text = text.replace(/\{first_name\}/g, first).replace(/\{my_name\}/g, "Fernando");
-    text = text.replace(/\{amount_phrase\}/g, amountPhrase(lead, es));
-    text = text.replace(/\{amount\}/g, quoteMoney(lead.quoteAmount));
-    text = text.replace(/\{quote_date\}/g, lead.quoteDate ? fmtDate(lead.quoteDate) : "");
-    if (addr) text = text.replace(/\{address\}/g, addr);
-    else text = text.replace(/\s*\{address\}/g, "").replace(/\{address\}/g, "");
-    return text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").trim();
+    var id = lead && lead.kind === "past" ? "past" : "cold";
+    return window.DeluxText ? window.DeluxText.render(id, leadTextRecord(lead), lead && lead.lang === "es" ? "es" : intakeLang) : "";
   }
   function findLeadByPhone(phone) {
     var key = phoneKey(phone);
@@ -1761,31 +1855,43 @@ if ("serviceWorker" in navigator) {
     var name = $("intakeName").value.trim();
     var phone = $("intakePhone").value;
     var addr = $("intakeAddr").value.trim();
+    var cityName = $("intakeCity") ? $("intakeCity").value.trim() : "";
+    var state = $("intakeState") ? ($("intakeState").value.trim().toUpperCase() || "FL") : "FL";
+    var zip = $("intakeZip") ? $("intakeZip").value.replace(/\D/g, "").slice(0, 5) : "";
     var notes = $("intakeNotes").value.trim();
     var source = $("intakeSource").value.trim() || "Paper list";
     settings.leadSource = source;
     saveSettings();
     if (!name && !phoneKey(phone)) { intakeStatus("Add a name or phone first.", true); return null; }
     if (phoneKey(phone) && phoneKey(phone).length !== 10) { intakeStatus("Add a 10-digit phone.", true); return null; }
+    if (zip && zip.length !== 5) { intakeStatus("Zip needs 5 digits.", true); if ($("intakeZip")) $("intakeZip").focus(); return null; }
     var existing = findLeadByPhone(phone);
     if (existing) {
       intakeStatus(existing.status === "optedout" ? "That phone opted out. Do not text them." : "That phone is already in the leads list.", true);
       return null;
     }
+    var pick = window.DeluxAddress && window.DeluxAddress.pick("intakeAddr");
+    var city = cityLineOf(cityName, state, zip);
     var lead = {
       id: uid(),
       name: name,
       phone: formatPhone(phone, true),
       addr: addr,
-      city: "",
-      lat: (window.DeluxAddress && window.DeluxAddress.pick("intakeAddr") && $("intakeAddr").value.trim() === window.DeluxAddress.pick("intakeAddr").full) ? window.DeluxAddress.pick("intakeAddr").lat : null,
-      lng: (window.DeluxAddress && window.DeluxAddress.pick("intakeAddr") && $("intakeAddr").value.trim() === window.DeluxAddress.pick("intakeAddr").full) ? window.DeluxAddress.pick("intakeAddr").lng : null,
+      city: city,
+      cityName: cityName,
+      state: state,
+      zip: zip,
+      fullAddr: combinedAddress(addr, cityName, state, zip),
+      lat: (pick && addr === pick.street) ? pick.lat : null,
+      lng: (pick && addr === pick.street) ? pick.lng : null,
       notes: notes,
       source: source,
       lang: intakeLang,
       kind: intakeKind === "past" ? "past" : "cold",
       quoteAmount: intakeKind === "past" ? (parseFloat(String($("intakeAmount").value || "").replace(/[^0-9.]/g, "")) || 0) : 0,
       quoteDate: intakeKind === "past" ? ($("intakeQuoteDate").value || "") : "",
+      gutterSize: intakeKind === "past" ? (intakeScan.gutterSize || "") : "",
+      feet: intakeKind === "past" ? (intakeScan.feet || "") : "",
       hasPhoto: intakeKind === "past" && !!intakePhoto,
       status: "new",
       followUp: "",
@@ -1815,20 +1921,30 @@ if ("serviceWorker" in navigator) {
     persistLeads(list);
     renderLeads();
   }
-  function openAddLeads() {
+  function openAddLeads(kind) {
     $("toolsDrawer").hidden = true;
     if ($("toolsBtn")) { $("toolsBtn").setAttribute("aria-expanded", "false"); $("toolsBtn").textContent = "More tools"; }
+    if (kind === "past" || kind === "cold") {
+      intakeKind = kind;
+      settings.intakeKind = intakeKind;
+      saveSettings();
+    }
     $("intakeSource").value = settings.leadSource || "Paper list";
+    if ($("intakeState") && !$("intakeState").value) $("intakeState").value = "FL";
     paintIntakeKind();
     paintAddedToday();
     document.querySelectorAll("#leadLangToggle button").forEach(function (b) {
       b.classList.toggle("on", b.dataset.lang === intakeLang);
     });
     openPanel("addLeadsPanel");
-    setTimeout(function () { $("intakeName").focus(); }, 50);
+    setTimeout(function () {
+      if (intakeKind === "past" && $("scanQuoteBtn")) $("scanQuoteBtn").focus();
+      else $("intakeName").focus();
+    }, 50);
   }
-  if ($("addLeadsHomeBtn")) $("addLeadsHomeBtn").addEventListener("click", openAddLeads);
-  if ($("addLeadsBtn")) $("addLeadsBtn").addEventListener("click", openAddLeads);
+  if ($("pastQuoteHomeBtn")) $("pastQuoteHomeBtn").addEventListener("click", function () { openAddLeads("past"); });
+  if ($("addLeadsHomeBtn")) $("addLeadsHomeBtn").addEventListener("click", function () { openAddLeads("cold"); });
+  if ($("addLeadsBtn")) $("addLeadsBtn").addEventListener("click", function () { openAddLeads(); });
   if ($("intakePhone")) $("intakePhone").addEventListener("input", function (e) {
     e.target.value = formatPhone(e.target.value);
     var existing = findLeadByPhone(e.target.value);
@@ -1845,7 +1961,7 @@ if ("serviceWorker" in navigator) {
     var lead = saveIntakeLead();
     if (!lead) return;
     clearIntake();
-    intakeStatus("Saved. Next lead.");
+    intakeStatus(lead.kind === "past" ? "Past quote saved. Scan the next one, or tap Back." : "Saved. Next lead.");
   });
   if ($("intakeTextBtn")) $("intakeTextBtn").addEventListener("click", function () {
     if (!phoneKey($("intakePhone").value) || phoneKey($("intakePhone").value).length !== 10) {
@@ -1855,20 +1971,32 @@ if ("serviceWorker" in navigator) {
     }
     var lead = saveIntakeLead();
     if (!lead) return;
-    if (!window.DeluxQuo) { intakeStatus("Texting is not ready.", true); return; }
+    if (!window.DeluxQuo) {
+      clearIntake();
+      intakeStatus("Saved. Texting is not ready, so the lead is in the list.", true);
+      return;
+    }
     window.DeluxQuo.openText({
       phone: lead.phone,
-      text: coldTextFor(lead),
       kind: lead.kind === "past" ? "Past quote follow-up" : "Cold text",
+      record: leadTextRecord(lead),
+      template: lead.kind === "past" ? "past" : "cold",
+      lang: lead.lang,
       onSent: function () {
         markLeadTexted(lead.id);
         if (window.DeluxQuo.closeText) window.DeluxQuo.closeText();
         $("addLeadsPanel").hidden = false;
         clearIntake();
         intakeStatus("Text sent. Next lead.");
+      },
+      onCancel: function () {
+        $("addLeadsPanel").hidden = false;
+        clearIntake();
+        intakeStatus("Saved. Text not sent. Open the lead to text.");
       }
     });
   });
+  paintIntakeKind();
   fillColdSettings();
   if ($("settingsBtn")) $("settingsBtn").addEventListener("click", fillColdSettings);
   if ($("coldSaveBtn")) $("coldSaveBtn").addEventListener("click", function () {
@@ -1893,17 +2021,119 @@ if ("serviceWorker" in navigator) {
       paintIntakeKind();
     });
   });
+  function scanConfidence(confidence, field) {
+    if (confidence == null) return null;
+    var value = confidence;
+    if (typeof confidence === "object") value = confidence[field];
+    if (value == null || value === "") return null;
+    value = Number(value);
+    if (!isFinite(value)) return null;
+    return value > 1 ? value / 100 : value;
+  }
+  function quoteDateValue(raw) {
+    var text = String(raw || "").trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+    var m = text.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})$/);
+    if (!m) return "";
+    var year = m[3].length === 2 ? "20" + m[3] : m[3];
+    return year + "-" + String(m[1]).padStart(2, "0") + "-" + String(m[2]).padStart(2, "0");
+  }
+  function fillScannedQuote(fields, confidence) {
+    fields = fields || {};
+    var map = {
+      intakeName: fields.customerName,
+      intakePhone: fields.phone,
+      intakeAddr: fields.address,
+      intakeCity: fields.city,
+      intakeState: fields.state || "FL",
+      intakeZip: fields.zip,
+      intakeAmount: fields.amount,
+      intakeQuoteDate: quoteDateValue(fields.quoteDate),
+      intakeNotes: fields.notes
+    };
+    var keys = {
+      intakeName: "customerName",
+      intakePhone: "phone",
+      intakeAddr: "address",
+      intakeCity: "city",
+      intakeState: "state",
+      intakeZip: "zip",
+      intakeAmount: "amount",
+      intakeQuoteDate: "quoteDate",
+      intakeNotes: "notes"
+    };
+    Object.keys(map).forEach(function (id) {
+      if (!$(id)) return;
+      var value = map[id] == null ? "" : String(map[id]).trim();
+      if (id === "intakePhone" && value) value = formatPhone(value, true);
+      if (id === "intakeZip") value = value.replace(/\D/g, "").slice(0, 5);
+      if (id === "intakeState") value = (value || "FL").toUpperCase().slice(0, 2);
+      if (id === "intakeAmount") value = value.replace(/[^0-9.]/g, "");
+      $(id).value = value;
+      var conf = scanConfidence(confidence, keys[id]);
+      markCheck(id, !value || (conf != null && conf < 0.75));
+    });
+    intakeScan = { gutterSize: fields.gutterSize || "", feet: fields.feet || "" };
+    if ((fields.gutterSize || fields.feet) && $("intakeNotes") && !$("intakeNotes").value) {
+      $("intakeNotes").value = [fields.gutterSize ? fields.gutterSize + " inch" : "", fields.feet ? fields.feet + " ft" : ""].filter(Boolean).join(", ");
+      markCheck("intakeNotes", true);
+    }
+  }
+  function scanPaperQuote(dataUrl) {
+    if ($("scanStatus")) $("scanStatus").hidden = false;
+    intakeStatus("");
+    if (navigator.onLine === false) {
+      if ($("scanStatus")) $("scanStatus").hidden = true;
+      intakeStatus("No connection. The photo is saved on this form. Type the quote yourself.");
+      return;
+    }
+    var code = String(settings.aiCode || "");
+    fetch("https://delux-render.apps.grok.bot/api/quote/scan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-delux-code": code },
+      body: JSON.stringify({ image: dataUrl })
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (body) {
+        return { ok: res.ok, body: body };
+      });
+    }).then(function (result) {
+      if ($("scanStatus")) $("scanStatus").hidden = true;
+      if (!result.ok || !result.body || result.body.ok === false || !result.body.fields) {
+        intakeStatus("Could not read that quote. The photo is still here. Type the details yourself.");
+        return;
+      }
+      fillScannedQuote(result.body.fields, result.body.confidence);
+      intakeStatus("Check the yellow fields, then tap Save past quote.");
+    }).catch(function () {
+      if ($("scanStatus")) $("scanStatus").hidden = true;
+      intakeStatus("Could not read that quote. The photo is still here. Type the details yourself.");
+    });
+  }
   function takeIntakePhoto(input) {
     var file = input.files && input.files[0];
     if (!file) return;
-    compressLeadPhoto(file).then(function (dataUrl) {
+    compressLeadPhoto(file, 1600, 0.78).then(function (dataUrl) {
       intakePhoto = dataUrl;
       $("intakeThumb").src = dataUrl;
       $("intakeThumb").hidden = false;
+      if (intakeKind === "past") scanPaperQuote(dataUrl);
     }).catch(function () { intakeStatus("Couldn't read that photo.", true); });
   }
+  if ($("scanQuoteBtn")) $("scanQuoteBtn").addEventListener("click", function () {
+    if ($("intakeCam")) $("intakeCam").click();
+  });
   if ($("intakeCam")) $("intakeCam").addEventListener("change", function () { takeIntakePhoto(this); });
   if ($("intakeGallery")) $("intakeGallery").addEventListener("change", function () { takeIntakePhoto(this); });
+  ["intakeName", "intakePhone", "intakeAddr", "intakeCity", "intakeState", "intakeZip", "intakeAmount", "intakeQuoteDate", "intakeNotes"].forEach(function (id) {
+    if (!$(id)) return;
+    $(id).addEventListener("input", function () { markCheck(id, false); });
+  });
+  if ($("intakeZip")) $("intakeZip").addEventListener("input", function () {
+    $("intakeZip").value = $("intakeZip").value.replace(/\D/g, "").slice(0, 5);
+  });
+  if ($("intakeState")) $("intakeState").addEventListener("input", function () {
+    $("intakeState").value = $("intakeState").value.replace(/[^A-Za-z]/g, "").toUpperCase().slice(0, 2);
+  });
   $("statsBtn").addEventListener("click", function () { renderStats(); openPanel("statsPanel"); });
   $("settingsBtn").addEventListener("click", function () { openPanel("settingsPanel"); });
   if ($("toolsBtn")) $("toolsBtn").addEventListener("click", function () {
@@ -2017,26 +2247,54 @@ if ("serviceWorker" in navigator) {
       return (a.textedAt || 0) - (b.textedAt || 0);
     });
     if (!shown.length) {
-      $("leadList").innerHTML = '<div class="saved-empty">' + (list.length ? "Nothing in this filter." : "No leads yet — add one or paste a list.") + "</div>";
+      var empty = "No leads yet. Tap Add leads, or New past quote on the home screen.";
+      if (list.length && leadFilter === "queue") empty = "No one to call yet. Text a lead first, then they show up here.";
+      else if (list.length) empty = "Nothing in this filter.";
+      $("leadList").innerHTML = '<div class="saved-empty">' + empty + "</div>";
       renderDueStrip();
       return;
     }
     $("leadList").innerHTML = shown.map(function (e) {
       var tel = telHref(e.phone);
       var due = dueKind(e.followUp);
+      var past = e.kind === "past";
+      var amount = past && e.quoteAmount ? moneySmart(e.quoteAmount) : "";
+      var place = leadPlace(e);
+      var where = e.fullAddr || [e.addr, e.city].filter(Boolean).join(", ");
+      var edit = editingLeadId === e.id ? (
+        '<div class="lead-edit">' +
+          '<input type="text" data-lead-name="' + e.id + '" placeholder="Name" value="' + escHtml(e.name || "") + '" />' +
+          '<input type="tel" data-lead-phone="' + e.id + '" placeholder="Phone" value="' + escHtml(e.phone || "") + '" />' +
+          '<input type="text" data-lead-addr="' + e.id + '" placeholder="Street address" value="' + escHtml(e.addr || "") + '" />' +
+          '<input type="text" data-lead-city="' + e.id + '" placeholder="City" value="' + escHtml(place.city || "") + '" />' +
+          '<input type="text" data-lead-state="' + e.id + '" placeholder="State" maxlength="2" value="' + escHtml(place.state || "FL") + '" />' +
+          '<input type="text" data-lead-zip="' + e.id + '" placeholder="Zip" inputmode="numeric" maxlength="5" value="' + escHtml(place.zip || "") + '" />' +
+          (past ? '<input type="text" data-lead-amount="' + e.id + '" placeholder="Quote amount" inputmode="decimal" value="' + escHtml(e.quoteAmount ? String(e.quoteAmount) : "") + '" />' : "") +
+          (past ? '<input type="date" data-lead-quotedate="' + e.id + '" value="' + escHtml(e.quoteDate || "") + '" />' : "") +
+          '<input type="text" data-lead-note="' + e.id + '" placeholder="Notes" value="' + escHtml(e.notes || "") + '" />' +
+          '<button type="button" class="save-est" data-lead-save="' + e.id + '">Save changes</button>' +
+        "</div>"
+      ) : "";
+      var more = '<button type="button" class="overflow-btn" data-lead-more="' + e.id + '" aria-expanded="false">More</button>' +
+        '<div class="overflow-menu" id="leadMore-' + e.id + '" hidden>' +
+          '<button type="button" data-lead-edit="' + e.id + '">Edit</button>' +
+          '<button type="button" class="act-copy" data-lead-act="schedule" data-id="' + e.id + '">Schedule</button>' +
+          '<button type="button" data-lead-act="optedout" data-id="' + e.id + '">Opted out</button>' +
+          '<button type="button" class="act-copy del" data-lead-act="delete" data-id="' + e.id + '">Delete</button>' +
+        "</div>";
       if (leadFilter === "queue") {
         var textedWhen = e.textedAt ? new Date(e.textedAt).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
-        var past = e.kind === "past";
-        var amount = past && e.quoteAmount ? moneySmart(e.quoteAmount) : "";
         return '<div class="lead-card">' +
           '<div class="saved-top"><div class="saved-name">' + escHtml(e.name || "No name") +
             '<span class="status-chip">' + leadStatusLabel(e.status) + "</span>" +
             (past ? '<span class="past-tag">Past quote' + (amount ? " · " + amount : "") + "</span>" : "") +
           "</div></div>" +
-          '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), e.addr, textedWhen ? "Texted " + textedWhen : ""].filter(Boolean).join(" · ")) + "</div>" +
+          '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), where, e.quoteDate ? "Quoted " + fmtDate(e.quoteDate) : "", textedWhen ? "Texted " + textedWhen : ""].filter(Boolean).join(" · ")) + "</div>" +
           (past && e.hasPhoto ? '<img class="quote-thumb" data-lead-photo="' + e.id + '" alt="Paper quote" />' : "") +
+          edit +
           '<div class="queue-actions">' +
             (tel ? '<button type="button" class="act-call" data-lead-call="' + e.id + '">Call</button>' : "") +
+            (tel ? '<button type="button" class="act-text" data-lead-text="' + e.id + '">Text</button>' : "") +
             '<button type="button" data-lead-act="noanswer" data-id="' + e.id + '">No answer</button>' +
             (past ? '<button type="button" data-lead-act="questions" data-id="' + e.id + '">Has questions</button>' : "") +
             '<button type="button" data-lead-act="callback" data-id="' + e.id + '">Callback</button>' +
@@ -2044,7 +2302,7 @@ if ("serviceWorker" in navigator) {
             (past
               ? '<button type="button" data-lead-act="ready" data-id="' + e.id + '">Ready</button>'
               : '<button type="button" data-lead-act="quote" data-id="' + e.id + '">Set appointment</button>') +
-          "</div></div>";
+          "</div>" + more + "</div>";
       }
       var log = (e.log || []).slice(-4).map(function (row) {
         var when = new Date(row.at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -2053,24 +2311,19 @@ if ("serviceWorker" in navigator) {
       return '<div class="lead-card">' +
         '<div class="saved-top"><div class="saved-name">' + escHtml(e.name || "No name") +
           '<span class="status-chip">' + leadStatusLabel(e.status) + "</span>" +
+          (past ? '<span class="past-tag">Past quote' + (amount ? " · " + amount : "") + "</span>" : "") +
           (due ? '<span class="chip-due' + (due === "today" ? " today" : "") + '">' + (due === "today" ? "Due today" : "Overdue") + "</span>" : "") +
         "</div></div>" +
-        '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), e.addr, e.city].filter(Boolean).join(" · ")) + "</div>" +
-        '<div class="follow"><input type="text" data-lead-addr="' + e.id + '" placeholder="Address" value="' + escHtml(e.addr || "") + '" /></div>' +
-        '<div class="follow"><input type="text" data-lead-city="' + e.id + '" placeholder="City, State ZIP" value="' + escHtml(e.city || "") + '" /></div>' +
-        '<button type="button" class="addr-locate" data-lead-locate="' + e.id + '">Use my location</button>' +
+        '<div class="saved-meta">' + escHtml([formatPhone(e.phone, true), where, e.quoteDate ? "Quoted " + fmtDate(e.quoteDate) : ""].filter(Boolean).join(" · ")) + "</div>" +
+        (past && e.hasPhoto ? '<img class="quote-thumb" data-lead-photo="' + e.id + '" alt="Paper quote" />' : "") +
+        edit +
+        (editingLeadId === e.id ? '<button type="button" class="addr-locate" data-lead-locate="' + e.id + '">Use my location</button>' : "") +
         '<div class="saved-actions">' +
           (tel ? '<button type="button" class="act-call" data-lead-call="' + e.id + '">Call</button>' +
                  '<button type="button" class="act-text" data-lead-text="' + e.id + '">Text</button>'
                : '<span class="act-call act-off">Call</span><span class="act-text act-off">Text</span>') +
           '<button type="button" class="act-load" data-lead-act="quote" data-id="' + e.id + '">Make quote</button>' +
-          '<button type="button" class="overflow-btn" data-lead-more="' + e.id + '" aria-expanded="false">More</button>' +
-        "</div>" +
-        '<div class="overflow-menu" id="leadMore-' + e.id + '" hidden>' +
-          '<button type="button" class="act-copy" data-lead-act="schedule" data-id="' + e.id + '">Schedule</button>' +
-          '<button type="button" data-lead-act="optedout" data-id="' + e.id + '">Opted out</button>' +
-          '<button type="button" class="act-copy del' + (armedLeadDelete === e.id ? " arm" : "") + '" data-lead-act="delete" data-id="' + e.id + '">' +
-            (armedLeadDelete === e.id ? "Tap again" : "Delete") + "</button>" +
+          more +
         "</div>" +
         '<div class="outcome-row">' +
           '<button type="button" data-lead-act="noanswer" data-id="' + e.id + '"' + (e.status === "noanswer" ? ' class="on"' : "") + ">No answer</button>" +
@@ -2080,7 +2333,6 @@ if ("serviceWorker" in navigator) {
           '<button type="button" data-lead-act="appointment" data-id="' + e.id + '"' + (e.status === "appointment" ? ' class="on"' : "") + ">Appointment set</button>" +
         "</div>" +
         '<div class="follow"><label>Follow up</label><input type="date" data-lead-follow="' + e.id + '" value="' + escHtml(e.followUp || "") + '" /></div>' +
-        '<div class="follow"><input type="text" data-lead-note="' + e.id + '" placeholder="Notes" value="' + escHtml(e.notes || "") + '" /></div>' +
         (log ? '<div class="log">' + log + "</div>" : "") +
       "</div>";
     }).join("");
@@ -2093,32 +2345,52 @@ if ("serviceWorker" in navigator) {
     });
     renderDueStrip();
   }
+  function saveLeadEdit(id) {
+    var list = loadLeads();
+    var card = null;
+    list.forEach(function (e) {
+      if (e.id !== id) return;
+      card = e;
+      var name = document.querySelector('input[data-lead-name="' + id + '"]');
+      var phone = document.querySelector('input[data-lead-phone="' + id + '"]');
+      var addr = document.querySelector('input[data-lead-addr="' + id + '"]');
+      var city = document.querySelector('input[data-lead-city="' + id + '"]');
+      var state = document.querySelector('input[data-lead-state="' + id + '"]');
+      var zip = document.querySelector('input[data-lead-zip="' + id + '"]');
+      var amount = document.querySelector('input[data-lead-amount="' + id + '"]');
+      var quoteDate = document.querySelector('input[data-lead-quotedate="' + id + '"]');
+      var note = document.querySelector('input[data-lead-note="' + id + '"]');
+      if (name) e.name = name.value.trim();
+      if (phone) e.phone = formatPhone(phone.value, true);
+      if (addr) e.addr = addr.value.trim();
+      if (city) e.cityName = city.value.trim();
+      if (state) e.state = (state.value.trim().toUpperCase() || "FL");
+      if (zip) e.zip = zip.value.replace(/\D/g, "").slice(0, 5);
+      e.city = cityLineOf(e.cityName, e.state, e.zip);
+      e.fullAddr = combinedAddress(e.addr, e.cityName, e.state, e.zip);
+      if (amount) e.quoteAmount = parseFloat(String(amount.value || "").replace(/[^0-9.]/g, "")) || 0;
+      if (quoteDate) e.quoteDate = quoteDate.value || "";
+      if (note) e.notes = note.value;
+      var pick = window.DeluxAddress && window.DeluxAddress.pick(id);
+      if (pick && e.addr === pick.street) { e.lat = pick.lat; e.lng = pick.lng; }
+      else if (addr && (!pick || e.addr !== pick.street)) { e.lat = e.lat; }
+      e.updatedAt = Date.now();
+    });
+    if (!card) return;
+    persistLeads(list);
+  }
   $("leadList").addEventListener("change", function (ev) {
     var follow = ev.target.closest ? ev.target.closest("input[data-lead-follow]") : null;
-    var note = ev.target.closest ? ev.target.closest("input[data-lead-note]") : null;
-    var addrInp = ev.target.closest ? ev.target.closest("input[data-lead-addr]") : null;
-    var cityInp = ev.target.closest ? ev.target.closest("input[data-lead-city]") : null;
+    var editField = ev.target.closest ? ev.target.closest("input[data-lead-name], input[data-lead-phone], input[data-lead-addr], input[data-lead-city], input[data-lead-state], input[data-lead-zip], input[data-lead-amount], input[data-lead-quotedate], input[data-lead-note]") : null;
     var list = loadLeads();
-    if (addrInp || cityInp) {
-      var leadId = (addrInp || cityInp).dataset.leadAddr || (addrInp || cityInp).dataset.leadCity;
-      var pick = window.DeluxAddress && window.DeluxAddress.pick(leadId);
-      list.forEach(function (e) {
-        if (e.id !== leadId) return;
-        if (addrInp) e.addr = addrInp.value.trim();
-        if (cityInp) e.city = cityInp.value.trim();
-        if (pick && addrInp) { e.lat = pick.lat; e.lng = pick.lng; }
-        else if (addrInp) { e.lat = null; e.lng = null; }
-        e.updatedAt = Date.now();
-      });
-      persistLeads(list);
+    if (editField) {
+      var leadId = editField.dataset.leadName || editField.dataset.leadPhone || editField.dataset.leadAddr || editField.dataset.leadCity || editField.dataset.leadState || editField.dataset.leadZip || editField.dataset.leadAmount || editField.dataset.leadQuotedate || editField.dataset.leadNote;
+      saveLeadEdit(leadId);
       return;
     }
     if (follow) {
       list.forEach(function (e) { if (e.id === follow.dataset.leadFollow) { e.followUp = follow.value || ""; e.updatedAt = Date.now(); } });
       persistLeads(list); renderLeads();
-    } else if (note) {
-      list.forEach(function (e) { if (e.id === note.dataset.leadNote) { e.notes = note.value; e.updatedAt = Date.now(); } });
-      persistLeads(list);
     }
   });
   $("leadList").addEventListener("click", function (ev) {
@@ -2138,8 +2410,22 @@ if ("serviceWorker" in navigator) {
         return;
       }
       if (leadRow && window.DeluxQuo) {
-        window.DeluxQuo.openText({ phone: leadRow.phone, text: "", kind: "Lead text" });
+        window.DeluxQuo.openText({ phone: leadRow.phone, kind: "Lead text", record: leadTextRecord(leadRow) });
       }
+      return;
+    }
+    var editLead = ev.target.closest ? ev.target.closest("button[data-lead-edit]") : null;
+    if (editLead) {
+      editingLeadId = editLead.dataset.leadEdit;
+      renderLeads();
+      return;
+    }
+    var saveLeadBtn = ev.target.closest ? ev.target.closest("button[data-lead-save]") : null;
+    if (saveLeadBtn) {
+      saveLeadEdit(saveLeadBtn.dataset.leadSave);
+      editingLeadId = null;
+      renderLeads();
+      leadMsg("Lead updated.");
       return;
     }
     var moreLead = ev.target.closest ? ev.target.closest("button[data-lead-more]") : null;
@@ -2163,10 +2449,9 @@ if ("serviceWorker" in navigator) {
       return;
     }
     if (act === "delete") {
-      if (armedLeadDelete !== e.id) { armedLeadDelete = e.id; renderLeads(); return; }
-      persistLeads(list2.filter(function (x) { return x.id !== e.id; }));
-      armedLeadDelete = null;
-      renderLeads();
+      pendingDeleteId = e.id;
+      $("leadDeleteText").textContent = e.kind === "past" ? "Delete this past quote?" : "Delete this lead?";
+      $("leadDeleteModal").hidden = false;
       return;
     }
     if (act === "quote" || act === "ready") {
@@ -2175,6 +2460,8 @@ if ("serviceWorker" in navigator) {
       cust.phone = e.phone || "";
       cust.addr = e.addr || "";
       cust.city = e.city || "";
+      cust.lat = e.lat == null ? null : e.lat;
+      cust.lng = e.lng == null ? null : e.lng;
       fillCustFields();
       if (act === "ready" && Number(e.quoteAmount) > 0) {
         state.priceCustom = true;
@@ -2211,6 +2498,46 @@ if ("serviceWorker" in navigator) {
     if (act === "noanswer" && e.textedAt) e.status = "texted";
     if (act === "optedout") e.followUp = "";
     persistLeads(list2);
+    renderLeads();
+  });
+
+  function showLeadUndo(lead) {
+    deletedLead = lead;
+    if ($("leadUndoText")) $("leadUndoText").textContent = (lead.kind === "past" ? "Past quote" : "Lead") + " deleted.";
+    if ($("leadUndoBar")) $("leadUndoBar").hidden = false;
+    if (deletedLeadTimer) clearTimeout(deletedLeadTimer);
+    deletedLeadTimer = setTimeout(function () {
+      if (deletedLead && deletedLead.hasPhoto) deleteLeadPhoto(deletedLead.id);
+      deletedLead = null;
+      if ($("leadUndoBar")) $("leadUndoBar").hidden = true;
+    }, 8000);
+  }
+  if ($("leadDeleteCancel")) $("leadDeleteCancel").addEventListener("click", function () {
+    pendingDeleteId = null;
+    $("leadDeleteModal").hidden = true;
+  });
+  if ($("leadDeleteConfirm")) $("leadDeleteConfirm").addEventListener("click", function () {
+    var id = pendingDeleteId;
+    pendingDeleteId = null;
+    $("leadDeleteModal").hidden = true;
+    if (!id) return;
+    var list = loadLeads();
+    var gone = null;
+    list.forEach(function (e) { if (e.id === id) gone = e; });
+    if (!gone) return;
+    persistLeads(list.filter(function (e) { return e.id !== id; }));
+    if (editingLeadId === id) editingLeadId = null;
+    renderLeads();
+    showLeadUndo(gone);
+  });
+  if ($("leadUndoBtn")) $("leadUndoBtn").addEventListener("click", function () {
+    if (!deletedLead) return;
+    var list = loadLeads();
+    list.unshift(deletedLead);
+    persistLeads(list);
+    deletedLead = null;
+    if (deletedLeadTimer) clearTimeout(deletedLeadTimer);
+    if ($("leadUndoBar")) $("leadUndoBar").hidden = true;
     renderLeads();
   });
 
@@ -2605,6 +2932,198 @@ if ("serviceWorker" in navigator) {
   renderLeads();
   render();
 
+  var TEMPLATE_DEFAULTS = [
+    { id: "cold", name: "Cold intro", builtin: true, en: COLD_DEFAULTS.en, es: COLD_DEFAULTS.es },
+    { id: "coldFollow", name: "Cold follow-up", builtin: true,
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote? Reply STOP to opt out.",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo para dar seguimiento a mi mensaje anterior. ¿Quiere que pase a darle un precio rápido? Responda STOP para no recibir más mensajes." },
+    { id: "past", name: "Past quote follow-up", builtin: true, en: FOLLOW_DEFAULTS.en, es: FOLLOW_DEFAULTS.es },
+    { id: "quote", name: "Quote follow-up", builtin: true,
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate for {amount}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. Ready to move forward? Reply STOP to opt out.",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas por {amount}. ¿Tiene alguna pregunta? Puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. ¿Listo para seguir? Responda STOP para no recibir más mensajes." },
+    { id: "deposit", name: "Deposit request", builtin: true,
+      en: "Hi {first_name}, thanks for approving your Delux Seamless Gutters estimate! The 10% deposit to get you on the schedule is {deposit}, and the balance of {balance} is due when the job is finished. We accept all major credit cards (no card fees), Zelle, or cash, whatever's easiest for you. Just let me know how you'd like to pay and I'll get you scheduled.",
+      es: "Hola {first_name}, ¡gracias por aprobar su estimado de Delux Seamless Gutters! El depósito del 10% para agendarlo es {deposit}, y el saldo de {balance} se paga cuando termine el trabajo. Aceptamos todas las tarjetas de crédito principales (sin cargo), Zelle o efectivo, lo que le sea más fácil. Dígame cómo prefiere pagar y lo agendo." },
+    { id: "confirm", name: "Appointment confirmation", builtin: true,
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Your gutter installation is scheduled for {date} at {time}. We'll text before we arrive. You can pay by card (no card fees), Zelle, or cash, whatever's easiest. Questions: (407) 686-7931.",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Su instalación de canaletas está programada para el {date} a las {time}. Le escribimos antes de llegar. Puede pagar con tarjeta (sin cargo), Zelle o efectivo, lo que le sea más fácil. Preguntas: (407) 686-7931." },
+    { id: "reminder", name: "Day-before reminder", builtin: true,
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Reminder: your gutter installation is tomorrow, {date} at {time}. We'll text before we arrive. Questions: (407) 686-7931.",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Recordatorio: su instalación es mañana, {date} a las {time}. Le escribimos antes de llegar. Preguntas: (407) 686-7931." },
+    { id: "balance", name: "Balance due", builtin: true,
+      en: "Hi {first_name}, thank you. The remaining balance of {balance} is due when the job is finished. You can pay by card (no card fees), Zelle, or cash, whatever's easiest. Delux Seamless Gutters, (407) 686-7931.",
+      es: "Hola {first_name}, gracias. El saldo restante de {balance} se paga cuando termine el trabajo. Puede pagar con tarjeta (sin cargo), Zelle o efectivo, lo que le sea más fácil. Delux Seamless Gutters, (407) 686-7931." },
+    { id: "thanks", name: "Thank you", builtin: true,
+      en: "Hi {first_name}, thank you for choosing Delux Seamless Gutters. If the work looks good, a quick review helps a lot. Questions: (407) 686-7931.",
+      es: "Hola {first_name}, gracias por elegir Delux Seamless Gutters. Si quedó contento con el trabajo, una reseña rápida ayuda mucho. Preguntas: (407) 686-7931." },
+    { id: "blank", name: "Blank", builtin: true, en: "", es: "" }
+  ];
+  var editingTemplateId = "cold";
+  var tplFocus = "tplEn";
+  function templateList() {
+    var saved = Array.isArray(settings.templates) ? settings.templates : [];
+    var byId = {};
+    saved.forEach(function (row) { if (row && row.id) byId[row.id] = row; });
+    var list = TEMPLATE_DEFAULTS.map(function (base) {
+      var row = byId[base.id] || {};
+      var en = row.en || (base.id === "cold" ? settings.coldEn : "") || (base.id === "past" ? settings.followEn : "") || base.en;
+      var es = row.es || (base.id === "cold" ? settings.coldEs : "") || (base.id === "past" ? settings.followEs : "") || base.es;
+      return { id: base.id, name: row.name || base.name, builtin: true, en: en, es: es };
+    });
+    saved.forEach(function (row) {
+      if (!row || !row.id || TEMPLATE_DEFAULTS.some(function (base) { return base.id === row.id; })) return;
+      list.splice(list.length - 1, 0, { id: row.id, name: row.name || "Custom", builtin: false, en: row.en || "", es: row.es || "" });
+    });
+    return list;
+  }
+  function saveTemplateList(list) {
+    settings.templates = list.map(function (row) {
+      return { id: row.id, name: row.name, en: row.en, es: row.es, builtin: !!row.builtin };
+    });
+    var cold = list.filter(function (row) { return row.id === "cold"; })[0];
+    var past = list.filter(function (row) { return row.id === "past"; })[0];
+    if (cold) { settings.coldEn = cold.en; settings.coldEs = cold.es; }
+    if (past) { settings.followEn = past.en; settings.followEs = past.es; }
+    saveSettings();
+  }
+  function moneyOrBlank(n) {
+    n = Number(n);
+    if (!isFinite(n) || n <= 0) return "";
+    return moneySmart(n);
+  }
+  function dateOrBlank(iso, es) {
+    if (!iso) return "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+      var p = iso.split("-");
+      var d = new Date(+p[0], +p[1] - 1, +p[2]);
+      return d.toLocaleDateString(es ? "es-US" : "en-US", { weekday: "long", month: "short", day: "numeric" });
+    }
+    return String(iso);
+  }
+  function timeOrBlank(time, es) {
+    if (!time) return "";
+    var parts = String(time).split(":");
+    var d = new Date(2026, 0, 1, +parts[0], +parts[1] || 0);
+    return d.toLocaleTimeString(es ? "es-US" : "en-US", { hour: "numeric", minute: "2-digit" }).replace(/\.$/, "");
+  }
+  function dropPlaceholder(text, key, value) {
+    var token = "\\{" + key + "\\}";
+    if (value) return text.replace(new RegExp(token, "g"), value);
+    text = text.replace(new RegExp("\\s+(for|on|at|of|por|del|a las)\\s+" + token, "gi"), "");
+    return text.replace(new RegExp(token, "g"), "");
+  }
+  function renderTemplate(id, record, lang) {
+    record = record || {};
+    var es = lang === "es" || record.lang === "es";
+    var tpl = templateList().filter(function (row) { return row.id === id; })[0];
+    if (!tpl || id === "blank") return "";
+    var text = es ? (tpl.es || tpl.en) : (tpl.en || tpl.es);
+    var first = String(record.name || "").trim().split(/\s+/)[0] || (es ? "" : "there");
+    var amount = moneyOrBlank(record.amount);
+    var quoteDate = record.quoteDate ? fmtDate(record.quoteDate) : "";
+    text = dropPlaceholder(text, "first_name", first);
+    text = dropPlaceholder(text, "my_name", "Fernando");
+    text = dropPlaceholder(text, "amount", amount);
+    text = dropPlaceholder(text, "deposit", moneyOrBlank(record.deposit));
+    text = dropPlaceholder(text, "balance", moneyOrBlank(record.balance));
+    text = dropPlaceholder(text, "date", dateOrBlank(record.date, es));
+    text = dropPlaceholder(text, "time", timeOrBlank(record.time, es));
+    text = dropPlaceholder(text, "address", String(record.address || "").trim());
+    text = dropPlaceholder(text, "quote_date", quoteDate);
+    text = dropPlaceholder(text, "amount_phrase", amountPhrase({ quoteAmount: record.amount, quoteDate: record.quoteDate }, es));
+    return text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").replace(/\s+([,.!?])/g, "$1").trim();
+  }
+  function defaultTemplateId(record) {
+    record = record || {};
+    if (record.status === "completed") return "balance";
+    if (record.status === "scheduled" || record.date) return "confirm";
+    if (record.status === "sold" || record.signed) return "deposit";
+    if (record.kind === "past") return "past";
+    if (record.kind === "cold" && record.textedAt) return "coldFollow";
+    if (record.kind === "cold") return "cold";
+    return "quote";
+  }
+  function paintTemplateSettings() {
+    var list = templateList();
+    if ($("tplList")) {
+      $("tplList").innerHTML = list.filter(function (row) { return row.id !== "blank"; }).map(function (row) {
+        return '<button type="button" data-tpl-edit="' + row.id + '"' + (row.id === editingTemplateId ? ' class="on"' : "") + ">" + escHtml(row.name) + "</button>";
+      }).join("");
+    }
+    var current = list.filter(function (row) { return row.id === editingTemplateId; })[0] || list[0];
+    if (!current) return;
+    editingTemplateId = current.id;
+    if ($("tplName")) $("tplName").value = current.name;
+    if ($("tplEn")) $("tplEn").value = current.en;
+    if ($("tplEs")) $("tplEs").value = current.es;
+    if ($("tplDeleteBtn")) $("tplDeleteBtn").hidden = !!current.builtin;
+    if ($("tplHints") && !$("tplHints").dataset.ready) {
+      $("tplHints").dataset.ready = "1";
+      $("tplHints").innerHTML = ["first_name", "amount", "deposit", "balance", "date", "time", "address", "quote_date"].map(function (key) {
+        return '<button type="button" data-tpl-hint="' + key + '">{' + key + "}</button>";
+      }).join("");
+    }
+  }
+  window.DeluxText = {
+    list: function () { return templateList().map(function (row) { return { id: row.id, name: row.name }; }); },
+    render: renderTemplate,
+    defaultId: defaultTemplateId
+  };
+  if ($("settingsBtn")) $("settingsBtn").addEventListener("click", paintTemplateSettings);
+  if ($("tplList")) $("tplList").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button[data-tpl-edit]") : null;
+    if (!btn) return;
+    editingTemplateId = btn.dataset.tplEdit;
+    paintTemplateSettings();
+  });
+  if ($("tplHints")) $("tplHints").addEventListener("click", function (ev) {
+    var btn = ev.target.closest ? ev.target.closest("button[data-tpl-hint]") : null;
+    if (!btn) return;
+    var box = $(tplFocus) || $("tplEn");
+    if (!box) return;
+    var token = "{" + btn.dataset.tplHint + "}";
+    var start = box.selectionStart == null ? box.value.length : box.selectionStart;
+    box.value = box.value.slice(0, start) + token + box.value.slice(box.selectionEnd == null ? start : box.selectionEnd);
+    box.focus();
+  });
+  ["tplEn", "tplEs"].forEach(function (id) {
+    if ($(id)) $(id).addEventListener("focus", function () { tplFocus = id; });
+  });
+  if ($("tplAddBtn")) $("tplAddBtn").addEventListener("click", function () {
+    var list = templateList();
+    var id = "custom-" + uid();
+    list.splice(list.length - 1, 0, { id: id, name: "New template", builtin: false, en: "Hi {first_name}, ", es: "Hola {first_name}, " });
+    saveTemplateList(list);
+    editingTemplateId = id;
+    paintTemplateSettings();
+    $("tplStatus").textContent = "New template added. Edit it, then save.";
+  });
+  if ($("tplSaveBtn")) $("tplSaveBtn").addEventListener("click", function () {
+    var list = templateList();
+    list.forEach(function (row) {
+      if (row.id !== editingTemplateId) return;
+      row.name = $("tplName").value.trim() || row.name;
+      row.en = $("tplEn").value.trim();
+      row.es = $("tplEs").value.trim();
+    });
+    saveTemplateList(list);
+    paintTemplateSettings();
+    $("tplStatus").textContent = "Template saved.";
+  });
+  if ($("tplDeleteBtn")) $("tplDeleteBtn").addEventListener("click", function () {
+    var list = templateList();
+    var current = list.filter(function (row) { return row.id === editingTemplateId; })[0];
+    if (!current || current.builtin) {
+      $("tplStatus").textContent = "Built-in templates can be edited, not deleted.";
+      return;
+    }
+    saveTemplateList(list.filter(function (row) { return row.id !== editingTemplateId; }));
+    editingTemplateId = "cold";
+    paintTemplateSettings();
+    $("tplStatus").textContent = "Template deleted.";
+  });
+  paintTemplateSettings();
+
   window.Delux = {
     $: $,
     calc: calc,
@@ -2642,6 +3161,8 @@ if ("serviceWorker" in navigator) {
     todayIso: todayIso,
     uid: uid,
     callbackText: callbackText,
+    leadTextRecord: leadTextRecord,
+    savedTextRecord: savedTextRecord,
     currentTextData: currentTextData,
     saveDraft: saveDraft,
     sheetCanvas: sheetCanvas,

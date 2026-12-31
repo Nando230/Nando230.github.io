@@ -261,6 +261,24 @@
   function firstName(name) {
     return String(name || "").trim().split(/\s+/)[0] || "";
   }
+  function jobTextRecord(job) {
+    job = job || {};
+    var total = Number(job.total) || 0;
+    var deposit = Number(job.deposit) || 0;
+    return {
+      name: job.name || "",
+      phone: job.phone || "",
+      amount: total || "",
+      deposit: deposit || "",
+      balance: D.cents(total - deposit) || "",
+      date: job.schedule && job.schedule.date,
+      time: job.schedule && job.schedule.time,
+      address: jobAddress(job),
+      lang: job.lang === "es" ? "es" : "en",
+      status: job.status || "scheduled",
+      source: "job"
+    };
+  }
   function confirmText(job) {
     var es = job.lang === "es";
     var name = firstName(job.name);
@@ -650,7 +668,7 @@
       return;
     }
     if (window.DeluxQuo) {
-      window.DeluxQuo.openText({ phone: job.phone, text: confirmText(job), kind: "Schedule confirmation" });
+      window.DeluxQuo.openText({ phone: job.phone, kind: "Schedule confirmation", template: "confirm", record: jobTextRecord(job) });
       return;
     }
     window.location.href = D.smsHref(job.phone, confirmText(job));
@@ -706,14 +724,14 @@
     var jobText = ev.target.closest ? ev.target.closest("[data-job-text]") : null;
     if (jobText) {
       var textJob = jobFromEstimate(findEstimate(jobText.dataset.jobText));
-      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, text: "", kind: "Job text" });
+      if (textJob && window.DeluxQuo) window.DeluxQuo.openText({ phone: textJob.phone, kind: "Job text", record: jobTextRecord(textJob) });
       return;
     }
     var jobRemind = ev.target.closest ? ev.target.closest("[data-job-remind]") : null;
     if (jobRemind) {
       var remindJob = jobFromEstimate(findEstimate(jobRemind.dataset.jobRemind));
       if (remindJob && window.DeluxQuo) {
-        window.DeluxQuo.openText({ phone: remindJob.phone, text: reminderText(remindJob), kind: "Day-before reminder" });
+        window.DeluxQuo.openText({ phone: remindJob.phone, kind: "Day-before reminder", template: "reminder", record: jobTextRecord(remindJob) });
       }
       return;
     }
@@ -767,7 +785,7 @@
     $("jobDoneModal").hidden = true;
     var job = doneJobId ? jobFromEstimate(findEstimate(doneJobId)) : null;
     if (job && window.DeluxQuo) {
-      window.DeluxQuo.openText({ phone: job.phone, text: balanceText(job), kind: "Balance text" });
+      window.DeluxQuo.openText({ phone: job.phone, kind: "Balance text", template: "balance", record: jobTextRecord(job) });
     }
   });
 

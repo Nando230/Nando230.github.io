@@ -51,6 +51,7 @@
   </section>
 
   <button type="button" class="newcust" id="newCustBtn">New customer</button>
+  <button type="button" class="callbacks-btn" id="pastQuoteHomeBtn">New past quote</button>
   <button type="button" class="callbacks-btn" id="addLeadsHomeBtn">Add leads</button>
   <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
   <button type="button" class="callbacks-btn" id="jobsBtn">Jobs<span class="badge" id="jobsBadge">0</span></button>
@@ -617,41 +618,62 @@
   <div class="panel-in">
     <div class="panel-top">
       <button type="button" class="panel-back" data-close="addLeadsPanel">Back</button>
-      <h2>Add leads</h2>
+      <h2 id="intakeTitle">Add leads</h2>
     </div>
     <p class="added-today" id="addedToday">Added today: 0</p>
+    <p class="hint" id="intakeHint">Pick the lead type, then fill the form.</p>
     <div class="lang-toggle" id="intakeKindToggle" role="group" aria-label="Lead type">
       <button type="button" data-kind="cold" class="on">Cold lead</button>
       <button type="button" data-kind="past">Past quote follow-up</button>
     </div>
+    <p class="kind-now" id="intakeKindNow">Selected: Cold lead</p>
     <div class="lang-toggle" id="leadLangToggle" role="group" aria-label="Text language">
       <button type="button" data-lang="en" class="on">English</button>
       <button type="button" data-lang="es">Español</button>
+    </div>
+    <div id="pastQuoteFields" hidden>
+      <button type="button" class="save-est" id="scanQuoteBtn">Scan paper quote</button>
+      <div class="photo-actions">
+        <label class="filebtn">Take photo<input id="intakeCam" type="file" accept="image/*" capture="environment" /></label>
+        <label class="filebtn">From gallery<input id="intakeGallery" type="file" accept="image/*" /></label>
+      </div>
+      <p class="scan-status" id="scanStatus" hidden><span class="scan-spin" aria-hidden="true"></span> Reading quote...</p>
+      <img id="intakeThumb" class="intake-thumb" alt="Paper quote" hidden />
+      <p class="hint" id="scanHint">Check any yellow fields, then save.</p>
     </div>
     <label class="setlab" for="intakeName">Name</label>
     <input class="big-input" id="intakeName" type="text" autocapitalize="words" autocomplete="name" />
     <label class="setlab" for="intakePhone">Phone</label>
     <input class="big-input" id="intakePhone" type="tel" inputmode="tel" autocomplete="tel" />
-    <label class="setlab" for="intakeAddr">Address (optional)</label>
-    <input class="big-input" id="intakeAddr" type="text" autocapitalize="words" />
-    <label class="setlab" for="intakeNotes">Notes (optional)</label>
-    <input class="big-input" id="intakeNotes" type="text" />
-    <label class="setlab" for="intakeSource">Source</label>
-    <input class="big-input" id="intakeSource" type="text" value="Paper list" />
-    <div id="pastQuoteFields" hidden>
+    <label class="setlab" for="intakeAddr">Street address</label>
+    <input class="big-input" id="intakeAddr" type="text" autocapitalize="words" autocomplete="off" />
+    <div class="addr-split">
+      <div>
+        <label class="setlab" for="intakeCity">City</label>
+        <input class="big-input" id="intakeCity" type="text" autocapitalize="words" autocomplete="off" />
+      </div>
+      <div>
+        <label class="setlab" for="intakeState">State</label>
+        <input class="big-input" id="intakeState" type="text" maxlength="2" value="FL" autocapitalize="characters" autocomplete="off" />
+      </div>
+      <div>
+        <label class="setlab" for="intakeZip">Zip</label>
+        <input class="big-input" id="intakeZip" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="5" autocomplete="off" />
+      </div>
+    </div>
+    <div id="pastQuoteMoney" hidden>
       <label class="setlab" for="intakeAmount">Quote amount ($)</label>
       <input class="big-input" id="intakeAmount" type="text" inputmode="decimal" />
       <label class="setlab" for="intakeQuoteDate">Quote date</label>
       <input class="big-input" id="intakeQuoteDate" type="date" />
-      <div class="photo-actions">
-        <label class="filebtn">Snap the paper quote<input id="intakeCam" type="file" accept="image/*" capture="environment" /></label>
-        <label class="filebtn">From gallery<input id="intakeGallery" type="file" accept="image/*" /></label>
-      </div>
-      <img id="intakeThumb" class="intake-thumb" alt="Paper quote" hidden />
     </div>
+    <label class="setlab" for="intakeNotes">Notes (optional)</label>
+    <input class="big-input" id="intakeNotes" type="text" />
+    <label class="setlab" for="intakeSource">Source</label>
+    <input class="big-input" id="intakeSource" type="text" value="Paper list" />
     <p class="save-status" id="intakeStatus" aria-live="polite"></p>
-    <button type="button" class="save-est" id="intakeTextBtn">Save &amp; text</button>
-    <button type="button" class="save-as-new" id="intakeNextBtn">Save &amp; next</button>
+    <button type="button" class="save-est" id="intakeNextBtn">Save past quote</button>
+    <button type="button" class="save-as-new" id="intakeTextBtn">Save &amp; text</button>
   </div>
 </div>
 
@@ -688,6 +710,20 @@
       <p class="save-status" id="leadStatus" aria-live="polite"></p>
     </section>
     <div id="leadList"></div>
+    <div class="undo-bar lead-undo" id="leadUndoBar" hidden>
+      <span id="leadUndoText">Deleted.</span>
+      <button type="button" id="leadUndoBtn">Undo</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back" id="leadDeleteModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="leadDeleteText">
+    <p id="leadDeleteText">Delete this lead?</p>
+    <div class="row">
+      <button type="button" class="no" id="leadDeleteCancel">Keep</button>
+      <button type="button" class="yes" id="leadDeleteConfirm">Delete</button>
+    </div>
   </div>
 </div>
 
@@ -782,24 +818,20 @@
       <p class="save-status" id="payStatus" aria-live="polite"></p>
     </section>
     <section class="card">
-      <h2>Cold-text template</h2>
-      <p class="hint">Used when you Save &amp; text a new lead. Placeholders: {first_name} {address} {my_name}.</p>
-      <label class="setlab" for="coldEn">English</label>
-      <textarea class="paste" id="coldEn"></textarea>
-      <label class="setlab" for="coldEs">Español</label>
-      <textarea class="paste" id="coldEs"></textarea>
-      <button type="button" class="save-est" id="coldSaveBtn">Save cold text</button>
-      <p class="save-status" id="coldStatus" aria-live="polite"></p>
-    </section>
-    <section class="card">
-      <h2>Past-quote follow-up</h2>
-      <p class="hint">Used for paper quotes the owner already gave. Placeholders: {first_name} {amount_phrase} {amount} {quote_date} {my_name}. Blank amount or date drops out.</p>
-      <label class="setlab" for="followEn">English</label>
-      <textarea class="paste" id="followEn"></textarea>
-      <label class="setlab" for="followEs">Español</label>
-      <textarea class="paste" id="followEs"></textarea>
-      <button type="button" class="save-est" id="followSaveBtn">Save follow-up text</button>
-      <p class="save-status" id="followStatus" aria-live="polite"></p>
+      <h2>Manage templates</h2>
+      <p class="hint">Tap a placeholder to add it. A blank value drops out of the text.</p>
+      <div id="tplList" class="tpl-manage"></div>
+      <button type="button" class="save-as-new" id="tplAddBtn">Add template</button>
+      <label class="setlab" for="tplName">Template name</label>
+      <input class="search" id="tplName" type="text" />
+      <div class="tpl-hints" id="tplHints"></div>
+      <label class="setlab" for="tplEn">English</label>
+      <textarea class="paste" id="tplEn"></textarea>
+      <label class="setlab" for="tplEs">Español</label>
+      <textarea class="paste" id="tplEs"></textarea>
+      <button type="button" class="save-est" id="tplSaveBtn">Save template</button>
+      <button type="button" class="save-as-new" id="tplDeleteBtn">Delete template</button>
+      <p class="save-status" id="tplStatus" aria-live="polite"></p>
     </section>
     <section class="card">
       <h2>Storm text templates</h2>
@@ -901,6 +933,7 @@
       <button type="button" id="quoSheetClose">Close</button>
     </div>
     <p id="quoSheetTo"></p>
+    <div id="quoTemplates" class="tpl-chips" role="group" aria-label="Text template"></div>
     <textarea id="quoSheetText" class="paste" aria-label="Message"></textarea>
     <p class="hint" id="quoPhotoNote" hidden></p>
     <p class="hint-warn" id="quoPersonalWarn" hidden></p>

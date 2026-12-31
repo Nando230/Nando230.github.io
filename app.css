@@ -770,3 +770,23 @@
   .addr-row b{display:block;font-size:17px;color:var(--ink)}
   .addr-row span{display:block;margin-top:2px;color:var(--muted);font-size:14px;font-weight:600}
   .addr-locate{display:block;width:100%;margin:6px 0 10px;min-height:44px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:800}
+  .kind-now{margin:-4px 0 12px;font-weight:800;color:var(--navy)}
+  .addr-split{display:grid;grid-template-columns:1.4fr .7fr .9fr;gap:8px}
+  .addr-split .big-input{margin-bottom:10px}
+  .needs-check,.big-input.needs-check,input.needs-check{background:#fff3bf;border-color:#e0b000}
+  .scan-status{display:flex;align-items:center;gap:8px;font-weight:800;margin:8px 0}
+  .scan-spin{width:18px;height:18px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--accent);animation:scan-spin .8s linear infinite}
+  @keyframes scan-spin{to{transform:rotate(360deg)}}
+  .lead-edit{display:grid;gap:8px;margin-top:8px}
+  .lead-edit input{width:100%;min-height:48px;border:1.5px solid var(--line);border-radius:12px;padding:8px 10px;background:var(--card)}
+  .lead-undo{z-index:45;bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+  .photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .photo-actions .filebtn{margin-top:0}
+  .tpl-chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 10px}
+  .tpl-chips button{flex:0 0 auto;min-height:48px;padding:8px 12px;border-radius:14px;border:2px solid var(--line);background:var(--card);font-weight:800;font-size:15px}
+  .tpl-chips button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .tpl-manage{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+  .tpl-manage button{min-height:44px;padding:8px 12px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:800}
+  .tpl-manage button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .tpl-hints{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .tpl-hints button{min-height:40px;padding:6px 10px;border-radius:999px;border:1.5px solid var(--line);background:var(--chip);font-weight:800;font-size:13px}

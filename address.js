@@ -41,6 +41,9 @@
     return {
       street: street,
       city: cityField,
+      cityName: city,
+      stateCode: "FL",
+      zip: zip,
       full: full,
       lat: coords[1],
       lng: coords[0],
@@ -121,8 +124,23 @@
     if (input.id === "custAddr" || input.id === "jobAddr") return $("custCity");
     if (input.id === "editJobAddr") return $("editJobCity");
     if (input.id === "leadAddr") return $("leadCity");
+    if (input.id === "intakeAddr") return $("intakeCity");
     if (input.dataset && input.dataset.leadAddr) {
       return document.querySelector('input[data-lead-city="' + input.dataset.leadAddr + '"]');
+    }
+    return null;
+  }
+  function splitFields(input) {
+    if (!input) return null;
+    if (input.id === "intakeAddr" && $("intakeCity") && $("intakeState") && $("intakeZip")) {
+      return { city: $("intakeCity"), state: $("intakeState"), zip: $("intakeZip") };
+    }
+    if (input.dataset && input.dataset.leadAddr) {
+      var id = input.dataset.leadAddr;
+      var city = document.querySelector('input[data-lead-city="' + id + '"]');
+      var state = document.querySelector('input[data-lead-state="' + id + '"]');
+      var zip = document.querySelector('input[data-lead-zip="' + id + '"]');
+      if (city && state && zip) return { city: city, state: state, zip: zip };
     }
     return null;
   }
@@ -140,6 +158,9 @@
             var better = formatPick(props, [row.lng, row.lat], "");
             if (better.city) {
               row.city = better.city;
+              row.cityName = better.cityName || row.cityName;
+              row.stateCode = better.stateCode || "FL";
+              row.zip = better.zip || row.zip;
               row.full = [row.street, row.city].filter(Boolean).join(", ");
               row.needsCity = false;
               break;
@@ -162,6 +183,16 @@
     } else if (input.id === "editJobAddr") {
       input.value = row.street;
       if (cityEl) cityEl.value = row.city;
+    } else if (splitFields(input)) {
+      var parts = splitFields(input);
+      input.value = row.street;
+      parts.city.value = row.cityName || "";
+      parts.state.value = row.stateCode || "FL";
+      parts.zip.value = row.zip || "";
+      parts.city.dispatchEvent(new Event("input", { bubbles: true }));
+      parts.state.dispatchEvent(new Event("input", { bubbles: true }));
+      parts.zip.dispatchEvent(new Event("input", { bubbles: true }));
+      parts.city.dispatchEvent(new Event("change", { bubbles: true }));
     } else if (cityEl) {
       input.value = row.street;
       cityEl.value = row.city;
