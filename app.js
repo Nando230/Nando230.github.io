@@ -2190,6 +2190,7 @@ if ("serviceWorker" in navigator) {
       kind: lead.kind || "",
       status: lead.status || "",
       textedAt: lead.textedAt || 0,
+      leadSource: lead.source || "",
       source: "lead"
     };
   }
@@ -2326,6 +2327,9 @@ if ("serviceWorker" in navigator) {
   if ($("pastQuoteHomeBtn")) $("pastQuoteHomeBtn").addEventListener("click", function () { openAddLeads("past"); });
   if ($("addLeadsHomeBtn")) $("addLeadsHomeBtn").addEventListener("click", function () { openAddLeads("cold"); });
   if ($("addLeadsBtn")) $("addLeadsBtn").addEventListener("click", function () { openAddLeads(); });
+  if ($("intakeInquiryBtn")) $("intakeInquiryBtn").addEventListener("click", function () {
+    if ($("intakeSource")) $("intakeSource").value = "New inquiry";
+  });
   if ($("intakePhone")) $("intakePhone").addEventListener("input", function (e) {
     e.target.value = formatPhone(e.target.value);
     var existing = findLeadByPhone(e.target.value);
@@ -2361,7 +2365,7 @@ if ("serviceWorker" in navigator) {
       phone: lead.phone,
       kind: lead.kind === "past" ? "Past quote follow-up" : "Cold text",
       record: leadTextRecord(lead),
-      template: lead.kind === "past" ? "past" : "cold",
+      template: lead.kind === "past" ? "past" : (/new inquiry/i.test(lead.source || "") ? "inquiry" : "cold"),
       lang: lead.lang,
       onSent: function () {
         markLeadTexted(lead.id);
@@ -3349,7 +3353,12 @@ if ("serviceWorker" in navigator) {
   renderLeads();
   render();
 
+  var INQUIRY_DEFAULTS = {
+    en: "Hi {first_name}, thanks for reaching out to Delux Seamless Gutters! This is Fernando. We install seamless 6\" and 7\" gutters all over Central Florida, with free estimates and the best prices and options in the area, plus a 10-year labor and 20-year material warranty. We take all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. Are you still interested in gutters? When's a good time for me to come by for a free quote?",
+    es: "Hola {first_name}, ¡gracias por contactar a Delux Seamless Gutters! Soy Fernando. Instalamos canaletas seamless de 6\" y 7\" en todo el Centro de Florida, con estimados gratis y los mejores precios y opciones de la zona, además de 10 años de garantía en mano de obra y 20 años en materiales. Aceptamos todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. ¿Todavía le interesan las canaletas? ¿Cuándo es un buen momento para pasar a darle un estimado gratis?"
+  };
   var TEMPLATE_DEFAULTS = [
+    { id: "inquiry", name: "New inquiry", builtin: true, en: INQUIRY_DEFAULTS.en, es: INQUIRY_DEFAULTS.es },
     { id: "cold", name: "Cold intro", builtin: true, en: COLD_DEFAULTS.en, es: COLD_DEFAULTS.es },
     { id: "coldFollow", name: "Cold follow-up", builtin: true,
       en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote? Reply STOP to opt out.",
@@ -3450,7 +3459,7 @@ if ("serviceWorker" in navigator) {
     text = dropPlaceholder(text, "amount_phrase", amountPhrase({ quoteAmount: record.amount, amount: record.amount }, es));
     text = dropPlaceholder(text, "lanai_phrase", lanaiPhrase(record, es));
     text = text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").replace(/\s+([,.!?])/g, "$1").trim();
-    if (id === "past" || id === "cold" || id === "coldFollow" || id === "quote") text = withStop(text, es);
+    if (id === "inquiry" || id === "past" || id === "cold" || id === "coldFollow" || id === "quote") text = withStop(text, es);
     return text;
   }
   function defaultTemplateId(record) {
@@ -3459,6 +3468,7 @@ if ("serviceWorker" in navigator) {
     if (record.status === "scheduled" || record.date) return "confirm";
     if (record.status === "sold" || record.signed) return "deposit";
     if (record.kind === "past") return "past";
+    if (/new inquiry/i.test(record.leadSource || "") && !record.textedAt) return "inquiry";
     if (record.kind === "cold" && record.textedAt) return "coldFollow";
     if (record.kind === "cold") return "cold";
     return "quote";
