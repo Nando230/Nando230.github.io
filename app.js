@@ -822,6 +822,10 @@ if ("serviceWorker" in navigator) {
     cust.phone = $("custPhone").value;
     $("custAddr").value = cust.addr;
     $("custCity").value = cust.city;
+    var place = String(cust.city || "").match(/^(.*?),\s*([A-Za-z]{2})\s+(\d{5})$/);
+    if ($("custCityName")) $("custCityName").value = place ? place[1] : (cust.city || "");
+    if ($("custState")) $("custState").value = place ? place[2].toUpperCase() : "FL";
+    if ($("custZip")) $("custZip").value = place ? place[3] : "";
     $("custColor").value = cust.color;
     $("custDate").value = cust.date;
     syncColorChips();
@@ -917,6 +921,19 @@ if ("serviceWorker" in navigator) {
   });
 
   initDate();
+  function syncCityLine() {
+    var city = $("custCityName") ? $("custCityName").value.trim() : "";
+    var state = $("custState") ? ($("custState").value.trim().toUpperCase() || "FL") : "FL";
+    var zip = $("custZip") ? $("custZip").value.replace(/\D/g, "").slice(0, 5) : "";
+    var line = city && zip ? city + ", " + state + " " + zip : [city, state, zip].filter(Boolean).join(" ");
+    if ($("custCity")) $("custCity").value = line;
+    cust.city = line;
+    renderSheet(calc());
+    saveDraft();
+  }
+  ["custCityName", "custState", "custZip"].forEach(function (id) {
+    if ($(id)) $(id).addEventListener("input", syncCityLine);
+  });
   ["White", "Bronze", "Black", "Almond", "Grey"].forEach(function (col) {
     var b = document.createElement("button"); b.type = "button"; b.textContent = col; b.dataset.v = col;
     b.addEventListener("click", function () { cust.color = col; $("custColor").value = col; render(); });
@@ -3558,6 +3575,7 @@ if ("serviceWorker" in navigator) {
     renderLeads: renderLeads,
     render: render,
     saveEstimate: saveEstimate,
+    startNewQuote: function () { blankQuote(); render(); },
     loadEstimate: loadEstimate,
     smsHref: smsHref,
     telHref: telHref,

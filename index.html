@@ -30,12 +30,19 @@
     </div>
     <button type="button" class="formula-chip" id="formulaToggle" aria-expanded="false" aria-controls="formulaCard">Pricing</button>
   </header>
-  <nav class="flow" aria-label="Quote steps">
-    <button type="button" data-jump="measureCard">Measure</button>
-    <button type="button" data-jump="quoteCard">Price</button>
-    <button type="button" data-jump="sheetCard">Customer</button>
-    <button type="button" data-jump="saveEstimateBtn">Save</button>
+  <nav class="flow" id="quoteSteps" aria-label="Quote steps" hidden>
+    <button type="button" data-step="1">1 Customer</button>
+    <button type="button" data-step="2">2 Measure</button>
+    <button type="button" data-step="3">3 Price</button>
+    <button type="button" data-step="4">4 Send</button>
   </nav>
+  <p class="step-count" id="stepCount" hidden>1 of 4</p>
+
+  <section class="home-panel" id="homePanel">
+    <button type="button" class="newcust" id="newQuoteBtn">New quote</button>
+    <h2 class="recent-h">Recent quotes</h2>
+    <div id="recentQuotes"></div>
+  </section>
 
   <section class="alert-card" id="alertCard" hidden aria-live="polite">
     <div class="alert-top">
@@ -53,12 +60,12 @@
     <div class="rate"><b id="formulaRate">$7</b><span>per combined ft</span></div>
   </section>
 
-  <button type="button" class="newcust" id="newCustBtn">New customer</button>
-  <button type="button" class="callbacks-btn" id="pastQuoteHomeBtn">New past quote</button>
-  <button type="button" class="callbacks-btn" id="addLeadsHomeBtn">Add leads</button>
-  <button type="button" class="callbacks-btn" id="callbacksBtn">Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
-  <button type="button" class="callbacks-btn" id="jobsBtn">Jobs<span class="badge" id="jobsBadge">0</span></button>
-  <button type="button" class="morebtn tools-toggle" id="toolsBtn" aria-expanded="false" aria-controls="toolsDrawer">More tools</button>
+  <button type="button" class="newcust" id="newCustBtn" hidden>New customer</button>
+  <button type="button" class="callbacks-btn" id="pastQuoteHomeBtn" hidden>New past quote</button>
+  <button type="button" class="callbacks-btn" id="addLeadsHomeBtn" hidden>Add leads</button>
+  <button type="button" class="callbacks-btn" id="callbacksBtn" hidden>Saved / Callbacks<span class="badge" id="callbacksBadge">0</span></button>
+  <button type="button" class="callbacks-btn" id="jobsBtn" hidden>Jobs<span class="badge" id="jobsBadge">0</span></button>
+  <button type="button" class="morebtn tools-toggle" id="toolsBtn" hidden aria-expanded="false" aria-controls="toolsDrawer">More tools</button>
   <div id="toolsDrawer" hidden>
     <div class="navrow">
       <button type="button" id="leadsBtn">Leads<span class="badge" id="leadsBadge">0</span></button>
@@ -153,12 +160,6 @@
       <div class="chips" id="dChips" aria-label="Common drop counts"></div>
     </div>
 
-    <div class="field">
-      <span class="lab" id="discLab">Closing discount</span>
-      <p class="note">Sheet shows the discount automatically. Max 7%.</p>
-      <div class="seg" id="discSeg" role="group" aria-labelledby="discLab"></div>
-    </div>
-
     <button type="button" class="toggle" id="diffToggle" role="switch" aria-checked="false">
       <span class="t"><b>Wedges / slanted fascia</b><span>Difficult house — adds 10% to the regular total</span></span>
       <span class="switch" aria-hidden="true"></span>
@@ -169,10 +170,10 @@
       <span class="switch" aria-hidden="true"></span>
     </button>
     <p class="warn" id="smallWarn">Small jobs run higher per foot on the owner’s sheets (about $9/combined ft — there’s a minimum-job effect). Don’t lock in the $7 rate on a small job; confirm the minimum before you quote a final total.</p>
-
+    <button type="button" class="save-as-new" id="addHousePhotoBtn">Add house photo</button>
   </section>
 
-  <section class="card" aria-label="Lanai screen">
+  <section class="card" id="lanaiCard" aria-label="Lanai screen">
     <h2>Lanai screen (tela)</h2>
     <p class="hint">Ask every house. Tap a size to add it.</p>
 
@@ -254,6 +255,11 @@
       <div class="box mine" id="cutBox"><div class="cap">Your cut · 10%</div><div class="amt" id="cutAmt"></div></div>
     </div>
     <button type="button" class="hidecut" id="hideCut" aria-pressed="false">Hide my cut (customer looking)</button>
+    <div class="field">
+      <span class="lab" id="discLab">Closing discount</span>
+      <p class="note">Sheet shows the discount automatically. Max 7%.</p>
+      <div class="seg" id="discSeg" role="group" aria-labelledby="discLab"></div>
+    </div>
   </section>
 
   <section class="card" id="sheetCard" aria-label="Customer estimate sheet">
@@ -267,11 +273,19 @@
       <div><label for="custName">Customer name</label><input id="custName" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" placeholder="Customer name" /></div>
       <div><label for="custPhone">Phone</label><input id="custPhone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="next" placeholder="(555) 555-5555" /></div>
       <div class="full"><label for="custAddr">Address</label><input id="custAddr" type="text" autocomplete="street-address" autocapitalize="words" enterkeyhint="next" placeholder="Street address" /></div>
-      <div><label for="custCity">City, State ZIP</label><input id="custCity" type="text" autocomplete="address-level2" autocapitalize="words" enterkeyhint="next" placeholder="Davenport, FL 33837" /></div>
-      <div><label for="custDate">Estimate date</label><input id="custDate" type="date" /></div>
-      <div class="full"><label for="custColor">Gutter color (tap one, or type your own)</label><input id="custColor" type="text" autocapitalize="words" value="White" /></div>
+      <div><label for="custCityName">City</label><input id="custCityName" type="text" autocapitalize="words" placeholder="City" /></div>
+      <div><label for="custState">State</label><input id="custState" type="text" maxlength="2" value="FL" autocapitalize="characters" /></div>
+      <div><label for="custZip">Zip</label><input id="custZip" type="text" inputmode="numeric" maxlength="5" placeholder="Zip" /></div>
+      <input id="custCity" type="hidden" />
     </div>
-    <div class="chips" id="colorChips" aria-label="Common colors"></div>
+    <details class="optional-fields">
+      <summary>Optional details</summary>
+      <div class="cust-grid">
+        <div><label for="custDate">Estimate date</label><input id="custDate" type="date" /></div>
+        <div class="full"><label for="custColor">Gutter color</label><input id="custColor" type="text" autocapitalize="words" value="White" /></div>
+      </div>
+      <div class="chips" id="colorChips" aria-label="Common colors"></div>
+    </details>
 
     <div class="sheet-wrap">
       <div id="sheet" aria-label="Estimate sheet preview">
@@ -507,7 +521,8 @@
       <div id="photoPageGrid"></div>
     </div>
 
-    <button type="button" class="save-est" id="saveEstimateBtn">Save estimate for callback</button>
+    <button type="button" class="save-est" id="sendEstimateBtn" hidden>Send estimate</button>
+    <button type="button" class="save-est" id="saveEstimateBtn" hidden>Save estimate for callback</button>
     <button type="button" class="save-as-new" id="saveAsNewBtn" hidden>Save as new estimate</button>
     <p class="save-status" id="saveStatus" aria-live="polite"></p>
 
@@ -515,7 +530,10 @@
       <button type="button" class="dl-share" id="shareSheet">Share estimate</button>
       <button type="button" class="overflow-btn" id="sheetMoreBtn" aria-expanded="false" aria-controls="sheetMore">More</button>
       <div class="overflow-menu" id="sheetMore" hidden>
-        <a class="dl-text" id="textCustomer" href="#">Text customer</a>
+        <a class="dl-text" id="textCustomer" href="#" hidden>Text customer</a>
+        <button type="button" id="saveFromMoreBtn">Save</button>
+        <button type="button" id="signJumpBtn">Sign &amp; deposit</button>
+        <button type="button" id="scheduleJumpBtn">Schedule</button>
         <button type="button" class="dl-copytext" id="copyTextBtn">Copy text</button>
         <button type="button" class="dl-img" id="dlPng">Download Image</button>
         <button type="button" class="dl-pdf" id="dlPdf">Download PDF</button>
@@ -524,7 +542,7 @@
     <p class="dl-status" id="dlStatus" aria-live="polite"></p>
   </section>
 
-  <section class="card" id="savedCard" aria-label="Saved estimates and callbacks">
+  <section class="card" id="savedCard" hidden aria-label="Saved estimates and callbacks">
     <h2>Saved / Callbacks</h2>
     <p class="hint">Unsold quotes expire after 60 days. Sold, scheduled, and completed jobs stay. Open callbacks first, newest on top.</p>
     <input class="search" id="savedSearch" type="search" placeholder="Search name, phone, address" />
@@ -570,6 +588,18 @@
   </div>
   <p class="install">Keep it one tap away: open your browser menu and choose <b>Add to Home Screen</b>.</p>
 </main>
+
+<nav class="tabbar" id="tabBar" aria-label="App sections">
+  <button type="button" data-tab="home" class="on">Home</button>
+  <button type="button" data-tab="quotes">Quotes<span class="badge" id="quotesBadge">0</span></button>
+  <button type="button" data-tab="leads">Leads<span class="badge" id="leadsTabBadge">0</span></button>
+  <button type="button" data-tab="jobs">Jobs<span class="badge" id="jobsTabBadge">0</span></button>
+  <button type="button" data-tab="more">More</button>
+</nav>
+<div class="quote-nav" id="quoteNav" hidden>
+  <button type="button" id="quoteBackBtn">Back</button>
+  <button type="button" class="quote-next" id="quoteNextBtn">Next</button>
+</div>
 
 <div class="bar">
   <div class="in">
@@ -958,5 +988,6 @@
 <script src="field.js"></script>
 <script src="preview.js"></script>
 <script src="jobs.js"></script>
+<script src="flow.js"></script>
 </body>
 </html>
