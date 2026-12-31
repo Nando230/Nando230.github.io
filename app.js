@@ -2396,7 +2396,7 @@ if ("serviceWorker" in navigator) {
       phone: lead.phone,
       kind: lead.kind === "past" ? "Past quote follow-up" : "Cold text",
       record: leadTextRecord(lead),
-      template: lead.kind === "past" ? "past" : (/new inquiry/i.test(lead.source || "") ? "inquiry" : "cold"),
+      template: lead.kind === "past" ? "past" : (/angi/i.test(lead.source || "") ? "angi" : (/new inquiry/i.test(lead.source || "") ? "inquiry" : "cold")),
       lang: lead.lang,
       onSent: function () {
         markLeadTexted(lead.id);
@@ -3390,6 +3390,9 @@ if ("serviceWorker" in navigator) {
   };
   var TEMPLATE_DEFAULTS = [
     { id: "inquiry", name: "New inquiry", builtin: true, en: INQUIRY_DEFAULTS.en, es: INQUIRY_DEFAULTS.es },
+    { id: "angi", name: "Angi lead", builtin: true,
+      en: "Hi {first_name}, This is Fernando with Delux Seamless Gutters. I just received your request for an estimate.\n\nI'd be happy to stop by, measure everything at no cost, and provide you with one exact total price in writing, hard to beat. We offer a 10-year labor warranty and are rated 5.0 stars on Google.\n\nWould today or tomorrow work better for you?",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Acabo de recibir su solicitud de estimado.\n\nCon gusto puedo pasar, medir todo sin costo y darle un precio total exacto por escrito, difícil de superar. Ofrecemos 10 años de garantía en mano de obra y tenemos 5.0 estrellas en Google.\n\n¿Le funciona mejor hoy o mañana?" },
     { id: "cold", name: "Cold intro", builtin: true, en: COLD_DEFAULTS.en, es: COLD_DEFAULTS.es },
     { id: "coldFollow", name: "Cold follow-up", builtin: true,
       en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote?",
@@ -3498,6 +3501,7 @@ if ("serviceWorker" in navigator) {
     if (record.status === "scheduled" || record.date) return "confirm";
     if (record.status === "sold" || record.signed) return "deposit";
     if (record.kind === "past") return "past";
+    if (/angi/i.test(record.leadSource || "") && !record.textedAt) return "angi";
     if (/new inquiry/i.test(record.leadSource || "") && !record.textedAt) return "inquiry";
     if (record.kind === "cold" && record.textedAt) return "coldFollow";
     if (record.kind === "cold") return "cold";
