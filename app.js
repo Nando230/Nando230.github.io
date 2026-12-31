@@ -1940,8 +1940,8 @@ if ("serviceWorker" in navigator) {
   $("leadsBtn").addEventListener("click", function () { renderLeads(); openPanel("leadsPanel"); });
 
   var COLD_DEFAULTS = {
-    en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. We're installing seamless gutters in your area and offering free estimates, with the best prices and options around. We take all major credit cards with no card fees, Zelle, or cash, and only 10% down to schedule. Want me to swing by for a quick quote? Reply STOP to opt out.",
-    es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Estamos instalando canaletas seamless en su área y ofrecemos estimados gratis, con los mejores precios y opciones de la zona. Aceptamos todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y solo 10% de depósito para agendar. ¿Quiere que pase a darle un precio rápido? Responda STOP para no recibir más mensajes."
+    en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. We're installing seamless gutters in your area and offering free estimates, with the best prices and options around. We take all major credit cards with no card fees, Zelle, or cash, and only 10% down to schedule. Want me to swing by for a quick quote?",
+    es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Estamos instalando canaletas seamless en su área y ofrecemos estimados gratis, con los mejores precios y opciones de la zona. Aceptamos todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y solo 10% de depósito para agendar. ¿Quiere que pase a darle un precio rápido?"
   };
   var FOLLOW_DEFAULTS_OLD = {
     en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate{amount_phrase}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. We give you the best prices and options in the area, plus a 10-year labor and 20-year material warranty. Ready to move forward? I can get you scheduled this week. Reply STOP to opt out.",
@@ -1993,12 +1993,43 @@ if ("serviceWorker" in navigator) {
     if (es) return amt ? " y su estimado de tela de lanai por " + amt : " y su estimado de tela de lanai";
     return amt ? " and your lanai screen estimate for " + amt : " and your lanai screen estimate";
   }
-  function withStop(text, es) {
-    var line = es ? "Responda STOP para no recibir más mensajes." : "Reply STOP to opt out.";
-    var body = String(text || "").trim();
-    if (!body) return line;
-    if (body.indexOf(line) >= 0) return body;
-    return body + " " + line;
+  function stripStopLine(text) {
+    var body = String(text || "");
+    var lines = ["Reply STOP to opt out.", "Responda STOP para no recibir más mensajes."];
+    var changed = true;
+    while (changed) {
+      changed = false;
+      var trimmed = body.replace(/\s+$/, "");
+      for (var i = 0; i < lines.length; i++) {
+        var line = lines[i];
+        if (trimmed.length >= line.length && trimmed.slice(-line.length).toLowerCase() === line.toLowerCase()) {
+          body = trimmed.slice(0, -line.length).replace(/\s+$/, "");
+          changed = true;
+        }
+      }
+    }
+    return body;
+  }
+  function migrateStopLines() {
+    var changed = false;
+    function clean(value) {
+      if (value == null || value === "") return value;
+      var next = stripStopLine(value);
+      if (next !== String(value)) changed = true;
+      return next;
+    }
+    settings.coldEn = clean(settings.coldEn);
+    settings.coldEs = clean(settings.coldEs);
+    settings.followEn = clean(settings.followEn);
+    settings.followEs = clean(settings.followEs);
+    if (Array.isArray(settings.templates)) {
+      settings.templates.forEach(function (row) {
+        if (!row) return;
+        if (row.en) row.en = clean(row.en);
+        if (row.es) row.es = clean(row.es);
+      });
+    }
+    if (changed) saveSettings();
   }
   function migrateFollowTemplates() {
     var changed = false;
@@ -3361,12 +3392,12 @@ if ("serviceWorker" in navigator) {
     { id: "inquiry", name: "New inquiry", builtin: true, en: INQUIRY_DEFAULTS.en, es: INQUIRY_DEFAULTS.es },
     { id: "cold", name: "Cold intro", builtin: true, en: COLD_DEFAULTS.en, es: COLD_DEFAULTS.es },
     { id: "coldFollow", name: "Cold follow-up", builtin: true,
-      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote? Reply STOP to opt out.",
-      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo para dar seguimiento a mi mensaje anterior. ¿Quiere que pase a darle un precio rápido? Responda STOP para no recibir más mensajes." },
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters. Just checking in after my last text. Want me to come by for a quick quote?",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo para dar seguimiento a mi mensaje anterior. ¿Quiere que pase a darle un precio rápido?" },
     { id: "past", name: "Past quote follow-up", builtin: true, en: FOLLOW_DEFAULTS.en, es: FOLLOW_DEFAULTS.es },
     { id: "quote", name: "Quote follow-up", builtin: true,
-      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate for {amount}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. Ready to move forward? Reply STOP to opt out.",
-      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas por {amount}. ¿Tiene alguna pregunta? Puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. ¿Listo para seguir? Responda STOP para no recibir más mensajes." },
+      en: "Hi {first_name}, this is Fernando with Delux Seamless Gutters following up on your gutter estimate for {amount}. Any questions I can answer? You can pay with all major credit cards with no card fees, Zelle, or cash, and it's only 10% down to get on the schedule. Ready to move forward?",
+      es: "Hola {first_name}, soy Fernando de Delux Seamless Gutters. Le escribo por su estimado de canaletas por {amount}. ¿Tiene alguna pregunta? Puede pagar con todas las tarjetas de crédito principales sin cargo, Zelle o efectivo, y es solo 10% de depósito para agendar. ¿Listo para seguir?" },
     { id: "deposit", name: "Deposit request", builtin: true,
       en: "Hi {first_name}, thanks for approving your Delux Seamless Gutters estimate! The 10% deposit to get you on the schedule is {deposit}, and the balance of {balance} is due when the job is finished. We accept all major credit cards (no card fees), Zelle, or cash, whatever's easiest for you. Just let me know how you'd like to pay and I'll get you scheduled.",
       es: "Hola {first_name}, ¡gracias por aprobar su estimado de Delux Seamless Gutters! El depósito del 10% para agendarlo es {deposit}, y el saldo de {balance} se paga cuando termine el trabajo. Aceptamos todas las tarjetas de crédito principales (sin cargo), Zelle o efectivo, lo que le sea más fácil. Dígame cómo prefiere pagar y lo agendo." },
@@ -3394,11 +3425,11 @@ if ("serviceWorker" in navigator) {
       var row = byId[base.id] || {};
       var en = row.en || (base.id === "cold" ? settings.coldEn : "") || (base.id === "past" ? settings.followEn : "") || base.en;
       var es = row.es || (base.id === "cold" ? settings.coldEs : "") || (base.id === "past" ? settings.followEs : "") || base.es;
-      return { id: base.id, name: row.name || base.name, builtin: true, en: en, es: es };
+      return { id: base.id, name: row.name || base.name, builtin: true, en: stripStopLine(en), es: stripStopLine(es) };
     });
     saved.forEach(function (row) {
       if (!row || !row.id || TEMPLATE_DEFAULTS.some(function (base) { return base.id === row.id; })) return;
-      list.splice(list.length - 1, 0, { id: row.id, name: row.name || "Custom", builtin: false, en: row.en || "", es: row.es || "" });
+      list.splice(list.length - 1, 0, { id: row.id, name: row.name || "Custom", builtin: false, en: stripStopLine(row.en || ""), es: stripStopLine(row.es || "") });
     });
     return list;
   }
@@ -3459,8 +3490,7 @@ if ("serviceWorker" in navigator) {
     text = dropPlaceholder(text, "amount_phrase", amountPhrase({ quoteAmount: record.amount, amount: record.amount }, es));
     text = dropPlaceholder(text, "lanai_phrase", lanaiPhrase(record, es));
     text = text.replace(/[ \t]{2,}/g, " ").replace(/ \./g, ".").replace(/ ,/g, ",").replace(/\s+([,.!?])/g, "$1").trim();
-    if (id === "inquiry" || id === "past" || id === "cold" || id === "coldFollow" || id === "quote") text = withStop(text, es);
-    return text;
+    return stripStopLine(text);
   }
   function defaultTemplateId(record) {
     record = record || {};
@@ -3570,6 +3600,7 @@ if ("serviceWorker" in navigator) {
     $("tplStatus").textContent = "Template reset to the default.";
   });
   migrateFollowTemplates();
+  migrateStopLines();
   paintTemplateSettings();
 
   window.Delux = {
