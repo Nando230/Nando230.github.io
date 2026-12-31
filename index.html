@@ -380,6 +380,7 @@
     </div>
 
     <section class="approve-box" aria-label="Customer signature">
+      <button type="button" class="sheet-done" data-hide-sign>Done</button>
       <h2>Customer signature</h2>
       <p class="hint">Hand him the phone. He signs with a finger to approve this estimate.</p>
       <canvas id="signPad" width="640" height="220" aria-label="Signature pad"></canvas>
@@ -392,6 +393,7 @@
     </section>
 
     <section class="approve-box schedule-box" id="scheduleCard" aria-label="Schedule job">
+      <button type="button" class="sheet-done" data-hide-sign>Done</button>
       <h2>Schedule job</h2>
       <p class="hint" id="scheduleHint">If they want the job, set the day and time. It goes on the Jobs calendar. The customer estimate stays unchanged.</p>
       <div class="cust-grid">
@@ -970,23 +972,29 @@
   <div class="modal quo-modal" role="dialog" aria-modal="true" aria-labelledby="quoSheetTitle">
     <div class="quo-sheet-top">
       <h2 id="quoSheetTitle">Text customer</h2>
-      <button type="button" id="quoSheetClose">Close</button>
+      <button type="button" id="quoSheetClose" aria-label="Close">Done</button>
     </div>
-    <p id="quoSheetTo"></p>
-    <div id="quoTemplates" class="tpl-chips" role="group" aria-label="Text template"></div>
-    <textarea id="quoSheetText" class="paste" aria-label="Message"></textarea>
-    <p class="hint" id="quoPhotoNote" hidden></p>
-    <p class="hint-warn" id="quoPersonalWarn" hidden></p>
-    <button type="button" class="quo-send" id="quoSendBtn">Send from business number</button>
-    <button type="button" class="quo-send" id="quoCallQuoBtn" hidden>Call from Quo</button>
-    <button type="button" class="save-as-new" id="quoCopyBtn" hidden>Copy number &amp; open Quo</button>
-    <button type="button" class="save-as-new" id="quoMessagesBtn">Open in Messages instead</button>
-    <button type="button" class="save-as-new" id="quoCallPhoneBtn" hidden>Call from my phone</button>
-    <p class="save-status" id="quoSheetStatus" aria-live="polite"></p>
+    <div class="quo-sheet-body">
+      <p id="quoSheetTo"></p>
+      <div id="quoTemplates" class="tpl-chips" role="group" aria-label="Text template"></div>
+      <textarea id="quoSheetText" class="paste" aria-label="Message"></textarea>
+      <p class="hint" id="quoPhotoNote" hidden></p>
+      <p class="hint-warn" id="quoPersonalWarn" hidden></p>
+    </div>
+    <div class="quo-sheet-actions">
+      <button type="button" class="quo-send" id="quoSendBtn">Send from business number</button>
+      <button type="button" class="quo-send" id="quoCallQuoBtn" hidden>Call from Quo</button>
+      <button type="button" class="save-as-new" id="quoCopyBtn" hidden>Copy number &amp; open Quo</button>
+      <button type="button" class="save-as-new" id="quoMessagesBtn">Open in Messages instead</button>
+      <button type="button" class="save-as-new" id="quoCallPhoneBtn" hidden>Call from my phone</button>
+      <p class="quo-sent" id="quoSentNote" hidden>Sent ✓</p>
+      <p class="save-status" id="quoSheetStatus" aria-live="polite"></p>
+    </div>
   </div>
 </div>
 
 <script src="app.js"></script>
+<script src="sheets.js"></script>
 <script src="address.js"></script>
 <script src="quo.js"></script>
 <script src="field.js"></script>

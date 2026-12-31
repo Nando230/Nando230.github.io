@@ -495,7 +495,7 @@
     padding:calc(12px + env(safe-area-inset-top,0px)) 14px calc(24px + env(safe-area-inset-bottom,0px))}
   html.standalone .panel{padding-top:max(54px,calc(env(safe-area-inset-top,0px) + 16px))}
   .panel .panel-in{max-width:680px;margin:0 auto}
-  .panel-top{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .panel-top{display:flex;align-items:center;gap:10px;margin-bottom:10px;position:sticky;top:0;z-index:2;background:var(--bg);padding:4px 0}
   .panel-top h2{flex:1;margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:28px;letter-spacing:.03em;text-transform:uppercase}
   .panel-back{min-height:48px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
   .search{width:100%;min-height:52px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);
@@ -781,12 +781,21 @@
   .job-up-h{margin:16px 0 4px;font-size:22px}
   #shareCalLinks a{font-weight:700}
   #jobDoneModal .yes{display:flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px}
-  #quoSheet{z-index:90}
-  .quo-modal{max-height:calc(100dvh - 24px);overflow:auto}
-  .quo-sheet-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  #quoSheet{z-index:90;align-items:flex-end;padding-top:max(10px,env(safe-area-inset-top,0px));padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+  html.standalone #quoSheet{padding-top:max(54px,calc(env(safe-area-inset-top,0px) + 12px))}
+  .quo-modal{display:flex;flex-direction:column;max-height:min(92dvh,calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px));overflow:hidden;padding:12px 14px 10px}
+  html.standalone .quo-modal{max-height:calc(100dvh - max(54px,env(safe-area-inset-top,0px)) - max(12px,env(safe-area-inset-bottom,0px)) - 16px)}
+  .quo-sheet-top{display:flex;align-items:center;gap:10px;margin-bottom:8px;flex:0 0 auto;background:var(--card)}
   .quo-sheet-top h2{flex:1;margin:0;font-size:24px}
-  .quo-sheet-top button{min-height:48px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
-  .quo-modal textarea{min-height:180px;margin:8px 0}
+  .quo-sheet-top button{min-width:72px;min-height:48px;padding:8px 14px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
+  .quo-sheet-body{overflow:auto;flex:1 1 auto;min-height:0;-webkit-overflow-scrolling:touch}
+  .quo-sheet-actions{flex:0 0 auto;padding-top:4px}
+  .quo-modal .tpl-chips{flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+  .quo-modal textarea{min-height:120px;max-height:28dvh;margin:8px 0;font-size:17px}
+  .quo-sent{margin:8px 0 0;text-align:center;font-weight:800;color:var(--money);font-size:20px}
+  .sheet-done{float:right;min-height:44px;padding:6px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);font-weight:800}
+  .modal-back .modal{max-height:calc(100dvh - 24px - env(safe-area-inset-bottom,0px));overflow:auto}
+  .modal-back .quo-modal{overflow:hidden}
   .quo-send{width:100%;min-height:56px;margin-top:8px;border:none;border-radius:14px;background:#1f8a4c;color:#fff;font-weight:800;font-size:18px}
   .quo-modal .save-as-new{width:100%;margin-top:8px}
   .quo-toggle{display:flex;align-items:center;gap:10px;min-height:52px;font-weight:800}

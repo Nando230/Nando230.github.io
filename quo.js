@@ -141,10 +141,15 @@
 
   function sheet() { return $("quoSheet"); }
   function closeSheet(cancelled) {
-    var cancel = cancelled && pending && pending.onCancel;
+    var cancel = cancelled && pending && !pending.sent && pending.onCancel;
+    if ($("quoSheetText")) $("quoSheetText").blur();
     if (sheet()) sheet().hidden = true;
     pending = null;
     sending = false;
+    if ($("quoSendBtn")) {
+      $("quoSendBtn").disabled = false;
+      $("quoSendBtn").textContent = "Send from business number";
+    }
     if (cancel) cancel();
   }
   function setSheetStatus(text, bad) {
@@ -217,6 +222,7 @@
     $("quoSendBtn").hidden = !wantsBusiness();
     $("quoSendBtn").disabled = false;
     $("quoSendBtn").textContent = "Send from business number";
+    if ($("quoSentNote")) $("quoSentNote").hidden = true;
     $("quoMessagesBtn").hidden = false;
     $("quoCallQuoBtn").hidden = true;
     $("quoCallPhoneBtn").hidden = true;
@@ -285,6 +291,7 @@
     var href = D.smsHref(pending.phone, text);
     if (!href) return;
     logCustomer(pending.phone, pending.kind + " opened in Messages (personal number)");
+    pending.sent = true;
     if (pending.onSent) pending.onSent("messages");
     if (pending.photo && pending.photoFallback) {
       var fallback = pending.photoFallback;
@@ -292,11 +299,14 @@
       fallback();
       return;
     }
+    if (sheet()) sheet().dataset.leftForMessages = "1";
+    closeSheet(false);
     window.location.href = href;
   }
 
   function sendBusiness() {
-    if (!pending || sending) return;
+    if (!pending || sending || pending.sent) return;
+    if ($("quoSheetText")) $("quoSheetText").blur();
     var text = String($("quoSheetText").value || "").trim();
     if (!text) {
       setSheetStatus("Write the message first.", true);
@@ -329,10 +339,14 @@
       $("quoSendBtn").disabled = false;
       $("quoSendBtn").textContent = "Send from business number";
       if (out.res.ok && out.body.ok) {
+        pending.sent = true;
         logCustomer(pending.phone, pending.kind + " sent from business number");
         if (pending.onSent) pending.onSent("business");
-        setSheetStatus("Sent from the business number.");
+        if ($("quoSentNote")) $("quoSentNote").hidden = false;
+        setSheetStatus("");
         $("quoSendBtn").hidden = true;
+        $("quoMessagesBtn").hidden = true;
+        setTimeout(function () { if (pending && pending.sent) closeSheet(false); }, 1000);
         return;
       }
       var why = plainError(out.body && out.body.error, "");
@@ -398,9 +412,9 @@
   window.DeluxQuo = {
     refresh: refreshStatus,
     openText: openText,
-    closeText: function () {
+    closeText: function (cancelled) {
       if ($("quoSheetText")) $("quoSheetText").hidden = false;
-      closeSheet(false);
+      closeSheet(cancelled !== false);
     },
     openCall: openCall,
     wantsBusiness: wantsBusiness,
